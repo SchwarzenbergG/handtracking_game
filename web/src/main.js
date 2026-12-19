@@ -2,7 +2,9 @@ import { createCapture } from "./capture.js";
 import { runChecks } from "./checks.js";
 import { aimRay, placeHand, ROOM, toggleHandY } from "./frames.js";
 import { decide } from "./gestures.js";
+import { mountLibrary } from "./library.js";
 import { allPoses } from "./poses.js";
+import { frameIndex, timedRows } from "./playback.js";
 import { createScene } from "./scene.js";
 import { traceCurve } from "./shot.js";
 import { createSmoother } from "./smooth.js";
@@ -20,7 +22,6 @@ const gestureNode = document.querySelector("#gesture");
 const deciderNode = document.querySelector("#decider");
 const holdNode = document.querySelector("#hold");
 const recordButton = document.querySelector("#record");
-const downloadButton = document.querySelector("#download");
 const labelSelect = document.querySelector("#label");
 const checkNode = document.querySelector("#checks");
 
@@ -36,6 +37,7 @@ let hold = 0;
 let score = 0;
 let nextFireAt = 0;
 let replay = null;
+let clip = null;
 let lastTime = performance.now();
 
 function setStatus(text) {
@@ -65,14 +67,30 @@ function consider(sample, points) {
     nextFireAt = now + COOLDOWN_MS;
     hold = 0;
   }
-  if (recording) capture.add(sample, labelSelect.value);
+  if (recording && !clip) capture.add(sample, labelSelect.value);
   recordButton.textContent = recording ? `Stop (${capture.count()})` : "Record";
+  library.setUnsaved(capture.count());
 }
 
 function frame(now) {
   const dt = Math.min(0.05, (now - lastTime) / 1000);
   lastTime = now;
-  if (replay) {
+  if (clip) {
+    const elapsed = now - clip.started;
+    const index = frameIndex(clip.rows, elapsed);
+    const sample = clip.rows[index];
+    const points = hand.apply(placeHand(sample), dt);
+    view.updateHand(points);
+    consider(sample, points);
+    library.setProgress(clip.name, index, clip.rows.length);
+    const duration = clip.rows[clip.rows.length - 1].t - clip.rows[0].t;
+    if (elapsed >= duration) {
+      const finished = clip.name;
+      clip = null;
+      library.setPlaying(null);
+      setStatus(`Replay finished: ${finished}.`);
+    }
+  } else if (replay) {
     hand.reset();
     view.updateHand(hand.apply(placeHand(replay), dt));
     replay = null;
@@ -99,30 +117,63 @@ function resizeOverlay() {
   overlay.height = video.videoHeight || 480;
 }
 
+function stopClip() {
+  if (!clip) return;
+  clip = null;
+  library.setPlaying(null);
+}
+
+function playClip(name, rows) {
+  recording = false;
+  recordButton.textContent = "Record";
+  clip = { name, rows: timedRows(rows), started: performance.now() };
+  hand.reset();
+  library.setPlaying(name);
+}
+
+const library = mountLibrary({
+  getRows: () => capture.rows(),
+  onReplay: playClip,
+  onStop: stopClip,
+  onSaved() {
+    recording = false;
+    capture.clear();
+    recordButton.textContent = "Record";
+    library.setUnsaved(0);
+  },
+  onClear() {
+    capture.clear();
+    recordButton.textContent = recording ? "Stop (0)" : "Record";
+    library.setUnsaved(0);
+  },
+  setStatus,
+});
+
 document.querySelector("#replay-hit").addEventListener("click", () => {
+  stopClip();
   replay = poses.aim_at_target;
   fireFrom(placeHand(replay));
 });
 
 document.querySelector("#replay-miss").addEventListener("click", () => {
+  stopClip();
   replay = poses.aim_at_wall;
   fireFrom(placeHand(replay));
 });
 
 recordButton.addEventListener("click", () => {
+  if (!recording) stopClip();
   recording = !recording;
   recordButton.textContent = recording ? `Stop (${capture.count()})` : "Record";
 });
 
-downloadButton.addEventListener("click", () => {
-  capture.download();
-});
+labelSelect.addEventListener("change", () => library.suggest(labelSelect.value));
 
 window.addEventListener("resize", () => view.resize());
 
 window.addEventListener("keydown", (event) => {
   const element = event.target;
-  if (element && element.closest && element.closest("input, select, textarea, button, .guide")) return;
+  if (element && element.closest && element.closest("input, select, textarea, button, .guide, .library")) return;
   if (event.code !== "KeyF") return;
   event.preventDefault();
   const negated = toggleHandY();
@@ -144,6 +195,8 @@ async function main() {
     replay = poses.aim_at_target;
     fireFrom(placeHand(replay));
   }
+  library.setUnsaved(0);
+  library.load(labelSelect.value);
   setStatus("Room ready. Requesting the camera...");
   requestAnimationFrame(frame);
   try {

@@ -104,6 +104,66 @@ button, select {
 
 button:hover { border-color: #c9d2dc; }
 
+.library {
+  position: fixed;
+  top: 108px;
+  left: 16px;
+  width: min(320px, calc(100vw - 32px));
+  max-height: calc(100% - 340px);
+  overflow: auto;
+  padding: 10px 14px 12px;
+  background: rgba(14, 18, 24, 0.88);
+  border: 1px solid #3a4656;
+  border-radius: 12px;
+}
+
+.library h2 {
+  margin: 0 0 6px;
+  font-size: 15px;
+}
+
+.library p {
+  margin: 0 0 8px;
+  font-size: 13px;
+}
+
+.library input {
+  flex: 1 1 140px;
+  min-width: 0;
+  background: #1b2430;
+  color: #f2efe6;
+  border: 1px solid #3a4656;
+  border-radius: 8px;
+  padding: 6px 10px;
+}
+
+.library ul {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+}
+
+.library li {
+  padding: 8px 0;
+  border-top: 1px solid #2a3848;
+}
+
+.library li.empty {
+  color: #9aa6b4;
+  border-top: 0;
+}
+
+.library li.playing strong {
+  color: #b7d3b0;
+}
+
+.rec-meta {
+  display: block;
+  margin: 2px 0 6px;
+  color: #9aa6b4;
+  font-size: 12px;
+}
+
 .guide {
   position: fixed;
   right: 16px;
@@ -145,9 +205,13 @@ button:hover { border-color: #c9d2dc; }
 }
 
 @media (max-width: 720px) {
+  .library {
+    max-height: 34%;
+  }
+
   .guide {
     left: 16px;
     width: auto;
-    max-height: 42%;
+    max-height: 32%;
   }
 }

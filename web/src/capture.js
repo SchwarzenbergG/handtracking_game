@@ -13,14 +13,11 @@ export function createCapture() {
     count() {
       return rows.length;
     },
-    download() {
-      const body = rows.map((row) => JSON.stringify(row)).join("\n");
-      const blob = new Blob([body ? `${body}\n` : ""], { type: "application/x-ndjson" });
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(blob);
-      link.download = "capture.jsonl";
-      link.click();
-      URL.revokeObjectURL(link.href);
+    rows() {
+      return rows.map((row) => ({ ...row }));
+    },
+    clear() {
+      rows.length = 0;
     },
   };
 }

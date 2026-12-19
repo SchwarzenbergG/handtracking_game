@@ -4,6 +4,7 @@ import { featureVector } from "./features.js";
 import { decideRule } from "./gestures.js";
 import { allPoses } from "./poses.js";
 import { traceCurve } from "./shot.js";
+import { frameIndex, holdoutName, suggestName, timedRows } from "./playback.js";
 import { createSmoother } from "./smooth.js";
 
 function close(a, b, epsilon = 1e-5) {
@@ -58,6 +59,17 @@ export function runChecks() {
   const eased = smoother.apply([{ x: 1, y: 0, z: 0 }], 0.016);
   const alpha = 1 - Math.exp(-0.016 / 0.07);
   if (!close(eased[0].x, alpha)) failures.push("smoother step does not match the time constant");
+
+  const flat = timedRows([{ t: 0 }, { t: 0 }]);
+  if (!(flat[1].t === 33)) failures.push("untimed recording did not play at 30 fps");
+  const timed = [{ t: 1000 }, { t: 1040 }, { t: 1080 }];
+  if (frameIndex(timed, 0) !== 0) failures.push("replay started after the first frame");
+  if (frameIndex(timed, 50) !== 1) failures.push("replay skipped a frame");
+  if (frameIndex(timed, 80) !== 2) failures.push("replay did not reach the last frame");
+  if (suggestName("web", []) !== "web_a.jsonl") failures.push("first recording name is wrong");
+  if (suggestName("web", ["web_a.jsonl"]) !== "web_b.jsonl") failures.push("second recording name is wrong");
+  if (holdoutName("web_a.jsonl", true) !== "web_a_b.jsonl") failures.push("hold-out name is wrong");
+  if (holdoutName("web_a_b.jsonl", false) !== "web_a.jsonl") failures.push("training name is wrong");
 
   const web = decideRule(poses.web_pose);
   const webLeft = decideRule(poses.web_pose_left);

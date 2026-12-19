@@ -50,7 +50,7 @@ export function createScene(canvas) {
 
   function viewKey(event) {
     const element = event.target;
-    if (element && element.closest && element.closest("input, select, textarea, button, .guide")) return false;
+    if (element && element.closest && element.closest("input, select, textarea, button, .guide, .library")) return false;
     return ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "KeyW", "KeyS", "KeyR"].includes(event.code);
   }
 

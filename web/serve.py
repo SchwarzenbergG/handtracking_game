@@ -1,18 +1,23 @@
-"""Local server for the demo.
+"""Local server for the demo and its recordings.
 
 Python's http.server on Windows sometimes labels .js as text/plain, and the
 browser then refuses to run the module. This server forces the script types.
-It also serves files in threads so one slow request does not stall the page.
+It also stores recordings under /api/recordings.
 """
 
+import json
 import sys
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import unquote, urlparse
+
+import recordings
 
 ROOT = Path(__file__).resolve().parents[1]
 HOST = "127.0.0.1"
 PORT = 8765
+MAX_BODY = 32 * 1024 * 1024
 
 EXTRA_TYPES = {
     ".js": "text/javascript",
@@ -35,6 +40,96 @@ class Handler(SimpleHTTPRequestHandler):
 
     def log_message(self, fmt, *args):
         print(f"{self.address_string()} {fmt % args}", flush=True)
+
+    def route(self):
+        path = unquote(urlparse(self.path).path)
+        if path == "/api/recordings":
+            return "collection", None
+        prefix = "/api/recordings/"
+        if not path.startswith(prefix):
+            return None, None
+        rest = path[len(prefix):]
+        if rest.endswith("/rename"):
+            return "rename", rest[: -len("/rename")]
+        return "item", rest
+
+    def respond(self, status, payload):
+        body = json.dumps(payload).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def read_json(self):
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError as error:
+            raise recordings.RecordingError("Content-Length is not a number") from error
+        if length <= 0:
+            raise recordings.RecordingError("Missing body")
+        if length > MAX_BODY:
+            raise recordings.RecordingError("Recording is too large")
+        try:
+            return json.loads(self.rfile.read(length).decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as error:
+            raise recordings.RecordingError("Body is not JSON") from error
+
+    def call(self, action):
+        try:
+            self.respond(200, action())
+        except recordings.RecordingMissing as error:
+            self.respond(404, {"error": f"No such recording: {error}"})
+        except recordings.RecordingExists as error:
+            self.respond(409, {"error": f"{error} already exists"})
+        except recordings.RecordingError as error:
+            self.respond(400, {"error": str(error)})
+        except json.JSONDecodeError:
+            self.respond(400, {"error": "Recording file is not valid JSONL"})
+
+    def do_GET(self):
+        kind, name = self.route()
+        if kind == "collection":
+            self.call(recordings.list_recordings)
+            return
+        if kind == "item":
+            self.call(lambda: recordings.read_recording(name))
+            return
+        super().do_GET()
+
+    def do_POST(self):
+        kind, name = self.route()
+        if kind == "collection":
+            def save():
+                payload = self.read_json()
+                if not isinstance(payload, dict):
+                    raise recordings.RecordingError("Body must be an object")
+                return recordings.save_recording(
+                    payload.get("name"),
+                    payload.get("rows"),
+                    overwrite=bool(payload.get("overwrite")),
+                )
+            self.call(save)
+            return
+        if kind == "rename":
+            def rename():
+                payload = self.read_json()
+                if not isinstance(payload, dict):
+                    raise recordings.RecordingError("Body must be an object")
+                return recordings.rename_recording(name, payload.get("name"))
+            self.call(rename)
+            return
+        self.respond(404, {"error": "Unknown recording request"})
+
+    def do_DELETE(self):
+        kind, name = self.route()
+        if kind != "item":
+            self.respond(404, {"error": "Unknown recording request"})
+            return
+        def remove():
+            recordings.delete_recording(name)
+            return {"deleted": name}
+        self.call(remove)
 
 
 def main():
