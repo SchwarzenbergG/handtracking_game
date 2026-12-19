@@ -52,6 +52,8 @@ class Handler(SimpleHTTPRequestHandler):
         rest = path[len(prefix):]
         if rest.endswith("/rename"):
             return "rename", rest[: -len("/rename")]
+        if rest.endswith("/shots"):
+            return "shots", rest[: -len("/shots")]
         return "item", rest
 
     def training_route(self):
@@ -126,6 +128,14 @@ class Handler(SimpleHTTPRequestHandler):
                     overwrite=bool(payload.get("overwrite")),
                 )
             self.call(save)
+            return
+        if kind == "shots":
+            def marks():
+                payload = self.read_json()
+                if not isinstance(payload, dict):
+                    raise recordings.RecordingError("Body must be an object")
+                return recordings.set_shots(name, payload.get("shots"))
+            self.call(marks)
             return
         if kind == "rename":
             def rename():

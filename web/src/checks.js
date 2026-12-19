@@ -5,7 +5,7 @@ import { decideRule } from "./gestures.js";
 import { SEQUENCE_NAMES, sequenceVector } from "./sequence.js";
 import { allPoses } from "./poses.js";
 import { traceCurve } from "./shot.js";
-import { frameIndex, holdoutName, suggestName, timedRows } from "./playback.js";
+import { collectShots, frameIndex, holdoutName, indexAtFraction, suggestName, timedRows } from "./playback.js";
 import { createSmoother } from "./smooth.js";
 
 function close(a, b, epsilon = 1e-5) {
@@ -71,6 +71,18 @@ export function runChecks() {
   if (suggestName("web", ["web_a.jsonl"]) !== "web_b.jsonl") failures.push("second recording name is wrong");
   if (holdoutName("web_a.jsonl", true) !== "web_a_b.jsonl") failures.push("hold-out name is wrong");
   if (holdoutName("web_a_b.jsonl", false) !== "web_a.jsonl") failures.push("training name is wrong");
+  if (indexAtFraction(5, 0) !== 0) failures.push("timeline did not start at the first frame");
+  if (indexAtFraction(5, 1) !== 4) failures.push("timeline did not reach the last frame");
+  if (indexAtFraction(5, 0.5) !== 2) failures.push("timeline midpoint is wrong");
+  const marks = collectShots([
+    { seq: 1, t: 10, shot: 0 },
+    { seq: 1, t: 20, shot: 1 },
+    { seq: 1, t: 30, shot: 1 },
+    { seq: 2, t: 40, shot: 1 },
+  ]);
+  if (marks.length !== 2 || marks[0].t !== 20 || marks[1].seq !== 2) {
+    failures.push("shot marks were not one per gesture");
+  }
 
   const web = decideRule(poses.web_pose);
   const webLeft = decideRule(poses.web_pose_left);

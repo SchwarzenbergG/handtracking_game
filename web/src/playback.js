@@ -20,6 +20,25 @@ export function frameIndex(rows, elapsedMs) {
   return index;
 }
 
+export function indexAtFraction(count, fraction) {
+  if (count <= 1) return 0;
+  const clamped = Math.min(1, Math.max(0, fraction));
+  return Math.round(clamped * (count - 1));
+}
+
+export function collectShots(rows) {
+  const shots = [];
+  const seen = new Set();
+  for (const row of rows) {
+    if (Number(row.shot) !== 1) continue;
+    const seq = Number(row.seq) || 0;
+    if (seen.has(seq)) continue;
+    seen.add(seq);
+    shots.push({ seq, t: row.t });
+  }
+  return shots;
+}
+
 export function suggestName(label, names) {
   const used = new Set(names);
   const first = `${label}_a.jsonl`;

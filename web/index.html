@@ -41,11 +41,11 @@
       <button id="replay-hit" type="button">Replay hit</button>
       <button id="replay-miss" type="button">Replay miss</button>
     </div>
-    <p class="keys">Arrows orbit the room. W closer, S further back, R resets. F flips the hand upright. C clears the webs.</p>
+    <p class="keys">Arrows orbit the room. W closer, S further back, R resets. F flips the hand upright. C clears the webs. G marks the shot.</p>
   </header>
   <aside class="library">
     <h2>Recordings</h2>
-    <p id="unsaved">Unsaved: 0 gestures, 0 frames</p>
+    <p id="unsaved">Unsaved: 0 gestures, 0 frames, 0 shots</p>
     <form id="save-form" class="row">
       <input id="recording-name" name="recording" autocomplete="off" spellcheck="false" required>
       <button type="submit">Save</button>
@@ -53,9 +53,20 @@
     <div class="row">
       <button id="clear" type="button">Clear unsaved</button>
       <button id="download" type="button">Download unsaved</button>
+      <button id="timeline-unsaved" type="button">Timeline</button>
       <button id="stop-replay" type="button" hidden>Stop replay</button>
     </div>
     <p id="replay-state"></p>
+    <div id="timeline" class="timeline">
+      <p id="timeline-caption">Replay a recording, or open the unsaved take. Shot here sets when the strand fires.</p>
+      <div id="timeline-track" class="timeline-track" tabindex="0" role="slider" aria-valuemin="0" aria-valuenow="0" aria-valuemax="0" aria-label="Recording timeline"></div>
+      <p id="timeline-readout" class="rec-meta"></p>
+      <div class="row">
+        <button id="timeline-play" type="button" disabled>Play</button>
+        <button id="mark-shot" type="button" disabled>Shot here</button>
+        <button id="clear-shot" type="button" disabled>Clear shot</button>
+      </div>
+    </div>
     <ul id="recording-list"></ul>
   </aside>
   <aside class="side">
@@ -81,10 +92,11 @@
         <li>Choose <code>web</code>, press Record, perform the gesture, then press Stop. That whole motion is one gesture. The label is the one selected when Record was pressed.</li>
         <li>Record several web gestures. Choose <code>none</code> and record other motions the same way: an open palm, a fist, a wave, a point. Only frames with a hand are kept.</li>
         <li>Press Save. The recording is stored by this server in <code>trainer/data</code> as JSONL. A file can hold several gestures. The name ends in <code>.jsonl</code>. <code>web_a</code> is the first take and <code>web_b</code> is the hold-out take.</li>
-        <li>Replay plays that hand back into the room. Hold out marks a file for the evaluation set. Rename and Delete change the list. Download keeps a copy outside the server. Older files without a gesture number count as one still gesture.</li>
+        <li>Open Timeline, or Replay and click the track. Shot here, or G, marks the frame where the strand should leave the finger. Each gesture has one mark. Clear shot removes it. The list shows how many shots a file has.</li>
+        <li>Replay plays that hand back into the room and fires at each mark. Hold out marks a file for the evaluation set. Rename and Delete change the list. Download keeps a copy outside the server. Older files without a gesture number count as one still gesture.</li>
       </ol>
       <h2>Train</h2>
-      <p>Evaluate scores whole gestures on the hold-out takes and leaves the live decider unchanged. Use model fits the training gestures and the page starts recognizing that movement. Use the rule deletes that model and returns to the hand-shape rule. The same steps from the project folder are <code>python -m trainer.evaluate</code> and <code>python -m trainer.train</code>. Train a camera capture of the motion. The synthetic fixtures are refused unless you confirm.</p>
+      <p>Evaluate scores the marked shots on the hold-out takes and leaves the live decider unchanged. Web gestures without a shot mark are left out. Use model fits the motion that ends at those marks, and the page fires when the live motion matches. Use the rule deletes that model and returns to the hand-shape rule. The same steps from the project folder are <code>python -m trainer.evaluate</code> and <code>python -m trainer.train</code>. Train a camera capture of the motion. The synthetic fixtures are refused unless you confirm.</p>
       <p>Replay hit and Replay miss fire built-in aim samples with no camera. The preview and the 3D hand both use a mirror, so your right stays on the right. The hand in the room is the one that aims the thread.</p>
     </details>
   </aside>

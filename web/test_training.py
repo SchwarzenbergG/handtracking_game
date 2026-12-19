@@ -14,15 +14,16 @@ from serve import Handler
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def write_capture(directory, name, pose, label, sequences, frames=4):
+def write_capture(directory, name, pose, label, sequences, frames=4, mark=True):
     sample = json.loads((ROOT / "fixtures" / "samples.json").read_text(encoding="utf-8"))[pose]
     lines = []
     stamp = 0
     for seq in range(1, sequences + 1):
-        for _ in range(frames):
+        for frame_index in range(frames):
             row = {
                 "label": label,
                 "seq": seq,
+                "shot": 1 if mark and label == "web" and frame_index == frames - 1 else 0,
                 "handedness": sample["handedness"],
                 "landmarks": sample["landmarks"],
                 "worldLandmarks": sample["worldLandmarks"],
@@ -70,7 +71,9 @@ def main():
         assert all(item["precision"] == 1 for item in report["labels"])
         text = report_md.read_text(encoding="utf-8")
         assert "Hold-out: files ending in _b.jsonl" in text
-        assert "gestures recognized" in text
+        assert "marked shots" in text
+        assert report["timing"] == "shot"
+        assert report["unmarked"] == 0
         try:
             training.activate(data_dir=data, model_path=model)
             raise SystemExit("synthetic model was accepted")
@@ -79,12 +82,28 @@ def main():
         used = training.activate(allow_synthetic=True, data_dir=data, model_path=model)
         assert used["active"] is True and used["trainRows"] == 8
         assert used["model"]["kind"] == "sequence"
+        assert used["model"]["timing"] == "shot"
         assert used["model"]["windowMs"] == 400
         assert model.is_file()
         state = training.status(data, model, report_json, report_md)
         assert state["active"] is True and state["report"]["holdRate"] == 1
         assert training.deactivate(model)["active"] is False
         assert not model.is_file()
+
+        bare = root / "unmarked"
+        bare.mkdir()
+        for name, pose, label, sequences in (
+            ("web_a.jsonl", "web_pose", "web", 4),
+            ("none_a.jsonl", "open_palm", "none", 4),
+            ("web_b.jsonl", "web_pose", "web", 2),
+            ("none_b.jsonl", "open_palm", "none", 2),
+        ):
+            write_capture(bare, name, pose, label, sequences, mark=False)
+        try:
+            training.evaluate(bare, root / "unmarked.md", root / "unmarked.json")
+            raise SystemExit("unmarked shots were accepted")
+        except training.TrainingError as error:
+            assert "shot" in str(error).lower()
 
         training.DATA = data
         training.REPORT_MD = report_md
@@ -100,7 +119,7 @@ def main():
             status, body = request(port, "POST", "/api/training/model", {})
             assert status == 400, body
             status, body = request(port, "POST", "/api/training/model", {"allowSynthetic": True})
-            assert status == 200 and body["model"]["kind"] == "sequence" and body["model"]["labels"]
+            assert status == 200 and body["model"]["kind"] == "sequence" and body["model"]["timing"] == "shot"
             status, body = request(port, "GET", "/api/training")
             assert status == 200 and body["active"] is True
             status, body = request(port, "DELETE", "/api/training/model")

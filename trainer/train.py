@@ -11,7 +11,7 @@ from pathlib import Path
 import numpy as np
 from sklearn.linear_model import LogisticRegression
 
-from trainer.sequence import sequence_names, sequence_vector, window_ms
+from trainer.sequence import sequence_names, sequence_vector, shot_index, window_ms
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -47,13 +47,37 @@ def group_sequences(rows):
     return groups
 
 
-def design(sequences):
-    matrix = np.array([sequence_vector(frames) for frames in sequences], dtype=float)
-    labels = np.array([frames[0]["label"] for frames in sequences])
+def release_examples(sequences, lookback=None):
+    """One example per gesture. A web example is the motion ending at the shot mark.
+
+    Web gestures with no mark are counted and left out. Other labels use the whole take.
+    """
+    window = window_ms(sequences) if lookback is None else int(lookback)
+    examples = []
+    unmarked = 0
+    for frames in sequences:
+        label = frames[0].get("label")
+        if label == "web":
+            index = shot_index(frames)
+            if index is None:
+                unmarked += 1
+                continue
+            end = float(frames[index]["t"])
+            start = end - window
+            chosen = [row for row in frames[: index + 1] if float(row["t"]) >= start]
+            examples.append((chosen or [frames[index]], "web"))
+        else:
+            examples.append((frames, label or "none"))
+    return examples, unmarked, window
+
+
+def design(examples):
+    matrix = np.array([sequence_vector(frames) for frames, _label in examples], dtype=float)
+    labels = np.array([label for _frames, label in examples])
     return matrix, labels
 
 
-def export_model(classifier, mean, scale, sequences):
+def export_model(classifier, mean, scale, lookback):
     labels = [str(label) for label in classifier.classes_]
     coefficients = classifier.coef_
     intercept = classifier.intercept_
@@ -70,7 +94,8 @@ def export_model(classifier, mean, scale, sequences):
         intercepts = [float(value) for value in intercept]
     return {
         "kind": "sequence",
-        "windowMs": window_ms(sequences),
+        "timing": "shot",
+        "windowMs": int(lookback),
         "featureNames": sequence_names(),
         "mean": mean.tolist(),
         "scale": scale.tolist(),
@@ -81,14 +106,19 @@ def export_model(classifier, mean, scale, sequences):
 
 
 def fit(sequences):
-    matrix, labels = design(sequences)
+    examples, _unmarked, lookback = release_examples(sequences)
+    if not any(label == "web" for _frames, label in examples):
+        raise ValueError("Mark the shot on the web recordings. The timeline sets when the strand fires.")
+    if len(examples) < 4:
+        raise ValueError("Need at least 4 training gestures")
+    matrix, labels = design(examples)
     mean = matrix.mean(axis=0)
     scale = matrix.std(axis=0)
     scale[scale < 1e-8] = 1.0
     scaled = (matrix - mean) / scale
     classifier = LogisticRegression(max_iter=500)
     classifier.fit(scaled, labels)
-    return export_model(classifier, mean, scale, sequences)
+    return export_model(classifier, mean, scale, lookback)
 
 
 def write_model(sequences, out):
@@ -97,6 +127,9 @@ def write_model(sequences, out):
     try:
         model = fit(sequences)
     except ValueError as error:
+        text = str(error)
+        if text.startswith("Mark the shot") or text.startswith("Need at least"):
+            raise ValueError(text) from error
         raise ValueError(f"Could not fit the model: {error}") from error
     path = Path(out)
     path.parent.mkdir(parents=True, exist_ok=True)

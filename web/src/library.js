@@ -11,7 +11,7 @@ async function readError(response) {
   }
 }
 
-export function mountLibrary({ getRows, onReplay, onStop, onSaved, onClear, setStatus }) {
+export function mountLibrary({ getRows, onReplay, onStop, onSaved, onClear, onTimeline, setStatus }) {
   const form = document.querySelector("#save-form");
   const nameInput = document.querySelector("#recording-name");
   const unsaved = document.querySelector("#unsaved");
@@ -56,7 +56,9 @@ export function mountLibrary({ getRows, onReplay, onStop, onSaved, onClear, setS
     const labels = item.labels.length ? item.labels.join(", ") : "no label";
     const when = new Date(item.modified * 1000).toLocaleString();
     const gestures = item.gestures == null ? "" : `${item.gestures} gesture${item.gestures === 1 ? "" : "s"} · `;
-    meta.textContent = `${gestures}${item.frames} frames · ${labels}${item.holdout ? " · hold-out" : ""} · ${when}`;
+    const shots = item.shots || 0;
+    const shotText = ` · ${shots} shot${shots === 1 ? "" : "s"}`;
+    meta.textContent = `${gestures}${item.frames} frames${shotText} · ${labels}${item.holdout ? " · hold-out" : ""} · ${when}`;
     if (item.error) meta.textContent += ` · ${item.error}`;
     const actions = document.createElement("div");
     actions.className = "row";
@@ -65,6 +67,7 @@ export function mountLibrary({ getRows, onReplay, onStop, onSaved, onClear, setS
         if (item.name === playing) onStop();
         else replay(item.name);
       }),
+      button("Timeline", () => openTimeline(item.name)),
       button(item.holdout ? "Use in training" : "Hold out", () => toggleHoldout(item)),
       button("Rename", () => rename(item.name)),
       button("Download", () => downloadSaved(item.name)),
@@ -86,6 +89,20 @@ export function mountLibrary({ getRows, onReplay, onStop, onSaved, onClear, setS
       return;
     }
     onReplay(name, body.rows);
+  }
+
+  async function openTimeline(name) {
+    const response = await fetch(`/api/recordings/${encodeURIComponent(name)}`);
+    if (!response.ok) {
+      setStatus(await readError(response));
+      return;
+    }
+    const body = await response.json();
+    if (!body.rows || !body.rows.length) {
+      setStatus(`${name} has no frames.`);
+      return;
+    }
+    onTimeline(name, body.rows);
   }
 
   async function toggleHoldout(item) {
@@ -210,10 +227,11 @@ export function mountLibrary({ getRows, onReplay, onStop, onSaved, onClear, setS
         setStatus(`Recording list failed: ${error.message}. Run web/start.bat again.`);
       }
     },
-    setUnsaved(gestures, frames) {
+    setUnsaved(gestures, frames, shots) {
       const takes = gestures || 0;
       const count = frames || 0;
-      unsaved.textContent = `Unsaved: ${takes} gesture${takes === 1 ? "" : "s"}, ${count} frame${count === 1 ? "" : "s"}`;
+      const marks = shots || 0;
+      unsaved.textContent = `Unsaved: ${takes} gesture${takes === 1 ? "" : "s"}, ${count} frame${count === 1 ? "" : "s"}, ${marks} shot${marks === 1 ? "" : "s"}`;
     },
     setPlaying(name) {
       playing = name;

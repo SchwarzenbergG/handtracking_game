@@ -25,3 +25,4 @@ Running log for handtracking_game. Each completed step is recorded here, then co
 - The page evaluates the hold-out takes and can switch the live decider. Use model fits only the training takes into `web/models/gesture.json`. Use the rule deletes that file. Synthetic fixtures are refused unless the page confirms.
 - Clear webs, and the C key, remove the drawn threads. The score stays.
 - Record to Stop is one gesture movement. The trainer fits and evaluates whole gestures. A movement model watches that motion; the hand-shape rule and an older still-frame model stay in use until Use model.
+- Each recording has a timeline. Shot here, or G, marks the frame where the strand should fire. One mark per gesture. Training and evaluation use that moment, and web takes without a mark are left out.

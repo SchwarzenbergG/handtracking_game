@@ -45,12 +45,19 @@ def main():
         saved = recordings.save_recording("web_a.jsonl", [frame(), frame(stamp=30)], data_dir=root)
         assert saved["frames"] == 2
         assert saved["gestures"] == 1
+        assert saved["shots"] == 0
         assert saved["holdout"] is False
         listed = recordings.list_recordings(root)
         assert [item["name"] for item in listed] == ["web_a.jsonl"]
         loaded = recordings.read_recording("web_a.jsonl", root)
         assert loaded["rows"][1]["t"] == 30
         assert loaded["rows"][0]["seq"] == 0
+        assert loaded["rows"][0]["shot"] == 0
+        marked = recordings.set_shots("web_a.jsonl", [{"seq": 0, "t": 30}], root)
+        assert marked["shots"] == 1
+        assert recordings.read_recording("web_a.jsonl", root)["rows"][1]["shot"] == 1
+        recordings.set_shots("web_a.jsonl", [], root)
+        assert recordings.read_recording("web_a.jsonl", root)["rows"][1]["shot"] == 0
         kept = recordings.clean_rows([frame(), {**frame(stamp=10), "seq": 4}])
         assert kept[0]["seq"] == 0 and kept[1]["seq"] == 4
         try:
@@ -100,6 +107,12 @@ def main():
             assert status == 200 and body[0]["name"] == "none_a.jsonl"
             status, body = request(port, "GET", "/api/recordings/none_a.jsonl")
             assert status == 200 and body["rows"][0]["label"] == "none"
+            status, marked = request(port, "POST", "/api/recordings/none_a.jsonl/shots", {
+                "shots": [{"seq": 0, "t": 5}],
+            })
+            assert status == 200 and marked["shots"] == 1, marked
+            status, body = request(port, "GET", "/api/recordings/none_a.jsonl")
+            assert status == 200 and body["rows"][0]["shot"] == 1
             status, renamed = request(port, "POST", "/api/recordings/none_a.jsonl/rename", {
                 "name": "none_b.jsonl",
             })

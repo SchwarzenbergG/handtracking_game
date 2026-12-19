@@ -27,6 +27,8 @@ export function mountTraining({ setStatus, onModel }) {
     synthetic = Boolean(body.synthetic);
     if (!body.active) {
       note.textContent = "Live decider: geometric rule. Record each gesture as a movement, evaluate, then use the model.";
+    } else if (body.kind === "sequence" && body.timing === "shot") {
+      note.textContent = "Live decider: movement classifier. It fires when the motion matches a marked shot.";
     } else if (body.kind === "sequence") {
       note.textContent = "Live decider: movement classifier. It was fit on the training gestures. Hold-out takes were left out.";
     } else {
@@ -66,10 +68,19 @@ export function mountTraining({ setStatus, onModel }) {
     rate.textContent = `${percent}%`;
     const caption = document.createElement("p");
     caption.className = "rec-meta";
-    caption.textContent = gestures
-      ? `of ${body.holdRuns} test web gesture${body.holdRuns === 1 ? "" : "s"} recognized`
-      : `of ${body.holdRuns} true web run${body.holdRuns === 1 ? "" : "s"} held for 8 frames`;
-    report.append(summary, rate, caption, scoreTable(body.labels, gestures), confusionTable(body.confusion));
+    caption.textContent = body.timing === "shot"
+      ? `of ${body.holdRuns} marked shot${body.holdRuns === 1 ? "" : "s"} recognized`
+      : gestures
+        ? `of ${body.holdRuns} test web gesture${body.holdRuns === 1 ? "" : "s"} recognized`
+        : `of ${body.holdRuns} true web run${body.holdRuns === 1 ? "" : "s"} held for 8 frames`;
+    report.append(summary, rate, caption);
+    if (body.unmarked) {
+      const missing = document.createElement("p");
+      missing.className = "note";
+      missing.textContent = `${body.unmarked} web gesture${body.unmarked === 1 ? "" : "s"} had no shot mark and ${body.unmarked === 1 ? "was" : "were"} left out.`;
+      report.append(missing);
+    }
+    report.append(scoreTable(body.labels, gestures), confusionTable(body.confusion));
     const files = document.createElement("p");
     files.className = "rec-meta";
     files.textContent = `Train: ${body.trainFiles.join(", ") || "none"}. Test: ${body.testFiles.join(", ") || "none"}.`;
@@ -124,7 +135,8 @@ export function mountTraining({ setStatus, onModel }) {
       if (!response.ok) throw new Error(await readError(response));
       const body = await response.json();
       onModel(body.model);
-      note.textContent = `Live decider: movement classifier, fit on ${body.trainRows} gestures. It watches the last ${body.model.windowMs} ms.`;
+      const skipped = body.unmarked ? ` ${body.unmarked} web gestures had no shot mark and were left out.` : "";
+      note.textContent = `Live decider: movement classifier, fit on ${body.trainRows} gestures. It watches the last ${body.model.windowMs} ms and fires at the marked moment.${skipped}`;
       setStatus("The page is using the trained model.");
     } catch (error) {
       setStatus(error.message);

@@ -104,6 +104,10 @@ button, select {
 
 button:hover { border-color: #c9d2dc; }
 
+button:disabled {
+  opacity: 0.45;
+}
+
 .library {
   position: fixed;
   top: 108px;
@@ -162,6 +166,47 @@ button:hover { border-color: #c9d2dc; }
   margin: 2px 0 6px;
   color: #9aa6b4;
   font-size: 12px;
+}
+
+.timeline-track {
+  position: relative;
+  height: 28px;
+  margin: 0 0 6px;
+  background: #1b2430;
+  border: 1px solid #3a4656;
+  border-radius: 8px;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.timeline-track:focus {
+  outline: 1px solid #c9d2dc;
+}
+
+.timeline-track .playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: #f2efe6;
+}
+
+.timeline-track .shot {
+  position: absolute;
+  top: 10px;
+  width: 8px;
+  height: 8px;
+  margin-left: -4px;
+  border-radius: 50%;
+  background: #c4554a;
+}
+
+.timeline-track .gesture-edge {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  width: 1px;
+  background: #3a4656;
 }
 
 .side {

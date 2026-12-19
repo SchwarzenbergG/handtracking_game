@@ -9,7 +9,7 @@ import math
 from pathlib import Path
 
 from trainer.sequence import sequence_vector
-from trainer.train import fit, group_sequences, load_rows
+from trainer.train import fit, group_sequences, load_rows, release_examples
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -62,12 +62,8 @@ def scores(labels, pairs):
     return names, matrix, lines
 
 
-def gesture_rate(test_sequences, predictions, label="web"):
-    wanted = [
-        guess
-        for frames, guess in zip(test_sequences, predictions)
-        if frames[0]["label"] == label
-    ]
+def gesture_rate(pairs, label="web"):
+    wanted = [guess for want, guess in pairs if want == label]
     if not wanted:
         return 0.0, 0
     kept = sum(1 for guess in wanted if guess == label)
@@ -88,11 +84,19 @@ def evaluate_rows(rows):
     try:
         model = fit(train)
     except ValueError as error:
+        text = str(error)
+        if text.startswith("Mark the shot") or text.startswith("Need at least"):
+            raise ReportError(text) from error
         raise ReportError(f"Could not fit the model: {error}") from error
-    predictions = [predict_sequence(model, frames) for frames in test]
-    pairs = list(zip((frames[0]["label"] for frames in test), predictions))
-    names, matrix, table = scores([frames[0]["label"] for frames in train], pairs)
-    rate, run_count = gesture_rate(test, predictions)
+    train_examples, train_unmarked, _lookback = release_examples(train, model["windowMs"])
+    test_examples, test_unmarked, _ignored = release_examples(test, model["windowMs"])
+    if not test_examples:
+        raise ReportError("Mark the shot on a hold-out web recording so the release can be scored")
+    predictions = [predict_sequence(model, frames) for frames, _label in test_examples]
+    pairs = list(zip((label for _frames, label in test_examples), predictions))
+    names, matrix, table = scores([label for _frames, label in train_examples], pairs)
+    rate, run_count = gesture_rate(pairs)
+    unmarked = train_unmarked + test_unmarked
     files = sorted({row["_file"] for row in rows})
     synthetic = set(files) <= {"web_a.jsonl", "web_b.jsonl", "none_a.jsonl", "none_b.jsonl"}
     header = "| label | precision | recall | support |\n| --- | --- | --- | --- |\n"
@@ -109,22 +113,29 @@ def evaluate_rows(rows):
         "The live page keeps the geometric rule until a real movement capture is trained into `web/models/gesture.json`.\n\n"
         if synthetic else ""
     )
+    missing = (
+        f"Web gestures without a shot mark were left out: {unmarked}.\n\n"
+        if unmarked else ""
+    )
     markdown = (
         "# Gesture evaluation\n\n"
         f"{source}"
         f"Hold-out: {how}.\n\n"
-        f"Train gestures: {len(train)}. Test gestures: {len(test)}.\n\n"
+        f"Train gestures: {len(train_examples)}. Test gestures: {len(test_examples)}.\n\n"
+        f"{missing}"
         f"{header}{body}\n\n"
         "Confusion, rows are the true label:\n\n"
         f"```\n{confusion}\n```\n\n"
-        f"Share of test `web` gestures recognized: "
-        f"{rate:.3f} ({run_count} gesture{'s' if run_count != 1 else ''}).\n"
+        f"Share of marked shots recognized: "
+        f"{rate:.3f} ({run_count} shot{'s' if run_count != 1 else ''}).\n"
     )
     return {
         "unit": "gesture",
+        "timing": "shot",
+        "unmarked": unmarked,
         "holdout": how,
-        "trainRows": len(train),
-        "testRows": len(test),
+        "trainRows": len(train_examples),
+        "testRows": len(test_examples),
         "trainFiles": sorted({frames[0]["_file"] for frames in train}),
         "testFiles": sorted({frames[0]["_file"] for frames in test}),
         "synthetic": synthetic,

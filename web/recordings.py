@@ -1,11 +1,13 @@
 """Recordings stored as JSONL for the trainer.
 
 Files live in trainer/data and stay out of git. Each line is one frame:
-label, seq, handedness, landmarks, worldLandmarks, and t.
-seq is the gesture take. Older files omit it and count as one gesture.
+label, seq, shot, handedness, landmarks, worldLandmarks, and t.
+seq is the gesture take. shot is 1 on the frame where the strand should fire.
+Older files omit both and count as one gesture with no shot.
 """
 
 import json
+import math
 import re
 import threading
 from pathlib import Path
@@ -81,9 +83,16 @@ def clean_rows(rows):
             raise RecordingError("Gesture number is not a number") from error
         if seq < 0 or seq > 1000000:
             raise RecordingError("Gesture number is out of range")
+        try:
+            shot = int(row.get("shot") or 0)
+        except (TypeError, ValueError) as error:
+            raise RecordingError("Shot mark is not a number") from error
+        if shot not in (0, 1):
+            raise RecordingError("Shot mark must be 0 or 1")
         cleaned.append({
             "label": label,
             "seq": seq,
+            "shot": shot,
             "handedness": handedness,
             "landmarks": _points(row.get("landmarks"), "landmarks"),
             "worldLandmarks": _points(row.get("worldLandmarks"), "worldLandmarks"),
@@ -96,6 +105,7 @@ def _summary(path):
     labels = set()
     frames = 0
     seqs = set()
+    shots = 0
     error = None
     try:
         for line in path.read_text(encoding="utf-8").splitlines():
@@ -110,6 +120,11 @@ def _summary(path):
                 seqs.add(int(row.get("seq") or 0))
             except (TypeError, ValueError):
                 seqs.add(0)
+            try:
+                if int(row.get("shot") or 0) == 1:
+                    shots += 1
+            except (TypeError, ValueError):
+                pass
     except (OSError, json.JSONDecodeError) as exc:
         error = str(exc)
     stat = path.stat()
@@ -117,6 +132,7 @@ def _summary(path):
         "name": path.name,
         "frames": frames,
         "gestures": len(seqs) if frames else 0,
+        "shots": shots,
         "labels": sorted(labels),
         "bytes": stat.st_size,
         "modified": int(stat.st_mtime),
@@ -167,6 +183,64 @@ def save_recording(name, rows, overwrite=False, data_dir=None):
         temporary.write_text(text, encoding="utf-8")
         temporary.replace(path)
         return _summary(path)
+
+
+def _seq(row):
+    try:
+        return int(row.get("seq") or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def set_shots(name, shots, data_dir=None):
+    """Replace the shot marks. One time per gesture. Omitted gestures are cleared."""
+    if not isinstance(shots, list):
+        raise RecordingError("Shots must be a list")
+    wanted = {}
+    for item in shots:
+        if not isinstance(item, dict):
+            raise RecordingError("A shot is not an object")
+        try:
+            seq = int(item.get("seq") or 0)
+            stamp = float(item["t"])
+        except (KeyError, TypeError, ValueError) as error:
+            raise RecordingError("A shot needs a gesture and a time") from error
+        if seq < 0 or not math.isfinite(stamp):
+            raise RecordingError("A shot needs a gesture and a time")
+        wanted[seq] = stamp
+    root = Path(data_dir or DATA)
+    with LOCK:
+        path = safe_path(root, name)
+        if path is None:
+            raise RecordingError("Use a name like web_a.jsonl")
+        if not path.is_file():
+            raise RecordingMissing(name)
+        rows = []
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                rows.append(json.loads(line))
+    present = {_seq(row) for row in rows}
+    missing = [seq for seq in wanted if seq not in present]
+    if missing:
+        raise RecordingError("That gesture is not in the recording")
+    for row in rows:
+        row["shot"] = 0
+    for seq, stamp in wanted.items():
+        best = None
+        best_dist = None
+        for row in rows:
+            if _seq(row) != seq:
+                continue
+            try:
+                dist = abs(float(row.get("t") or 0) - stamp)
+            except (TypeError, ValueError):
+                continue
+            if best is None or dist < best_dist:
+                best = row
+                best_dist = dist
+        if best is not None:
+            best["shot"] = 1
+    return save_recording(name, rows, overwrite=True, data_dir=root)
 
 
 def delete_recording(name, data_dir=None):

@@ -15,7 +15,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from trainer.evaluate import ReportError, evaluate_rows, split_sequences
-from trainer.train import load_rows, write_model
+from trainer.train import load_rows, release_examples, write_model
 
 DATA = ROOT / "trainer" / "data"
 REPORT_MD = ROOT / "trainer" / "reports" / "latest.md"
@@ -40,17 +40,17 @@ def _read_report(report_json, report_md):
     return None
 
 
-def model_kind(model_path):
+def model_fields(model_path):
     path = Path(model_path)
     if not path.is_file():
-        return None
+        return None, None
     try:
         body = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
-        return None
+        return None, None
     if not isinstance(body, dict):
-        return None
-    return body.get("kind") or "frame"
+        return None, None
+    return body.get("kind") or "frame", body.get("timing")
 
 
 def status(data_dir=None, model_path=None, report_json=None, report_md=None):
@@ -58,9 +58,11 @@ def status(data_dir=None, model_path=None, report_json=None, report_md=None):
     report = _read_report(Path(report_json or REPORT_JSON), Path(report_md or REPORT_MD))
     rows = load_rows(Path(data_dir or DATA))
     files = sorted({row["_file"] for row in rows})
+    kind, timing = model_fields(model)
     return {
         "active": model.is_file(),
-        "kind": model_kind(model),
+        "kind": kind,
+        "timing": timing,
         "frames": len(rows),
         "files": files,
         "synthetic": bool(files) and set(files) <= SYNTHETIC,
@@ -97,14 +99,19 @@ def activate(allow_synthetic=False, data_dir=None, model_path=None):
         train_seqs, test_seqs, how = split_sequences(rows)
         if len(train_seqs) < 4:
             raise TrainingError("Need at least 4 training gestures. Hold-out files are not used for the live model.")
+        examples, unmarked, _lookback = release_examples(train_seqs)
+        if not any(label == "web" for _frames, label in examples):
+            raise TrainingError("Mark the shot on the web recordings. The timeline sets when the strand fires.")
         try:
             model = write_model(train_seqs, destination)
         except ValueError as error:
             raise TrainingError(str(error)) from error
+        test_examples, test_unmarked, _ignored = release_examples(test_seqs, model["windowMs"])
     return {
         "active": True,
-        "trainRows": len(train_seqs),
-        "testRows": len(test_seqs),
+        "trainRows": len(examples),
+        "testRows": len(test_examples),
+        "unmarked": unmarked + test_unmarked,
         "holdout": how,
         "labels": model["labels"],
         "model": model,

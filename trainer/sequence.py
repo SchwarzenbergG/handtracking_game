@@ -64,19 +64,40 @@ def sequence_vector(frames):
     ]
 
 
-def window_ms(sequences):
-    """Live window from the recorded web gestures, clamped to 0.4–2.5 s.
+def shot_index(frames):
+    """First frame marked as the strand release. None when the gesture has no shot."""
+    for index, row in enumerate(frames):
+        try:
+            marked = int(row.get("shot") or 0) == 1
+        except (TypeError, ValueError):
+            marked = False
+        if marked:
+            return index
+    return None
 
-    A still pose has no duration, so the window stays one second.
+
+def window_ms(sequences):
+    """Look-back before the marked shot, clamped to 0.4–2.5 s.
+
+    A mark on the first frame has no duration, so the window stays one second.
+    Gestures with no shot fall back to the full take.
     """
-    web = [frames for frames in sequences if frames and frames[0].get("label") == "web"]
-    chosen = web or list(sequences)
-    durations = []
-    for frames in chosen:
-        if len(frames) < 2:
+    marked = []
+    plain = []
+    for frames in sequences:
+        if not frames or frames[0].get("label") != "web":
             continue
-        span = max(0.0, float(frames[-1]["t"]) - float(frames[0]["t"]))
-        durations.append(span)
+        index = shot_index(frames)
+        if index is None:
+            plain.append(frames)
+            continue
+        marked.append(max(0.0, float(frames[index]["t"]) - float(frames[0]["t"])))
+    durations = marked
+    if not durations:
+        for frames in plain or [item for item in sequences if len(item) >= 2]:
+            if len(frames) < 2:
+                continue
+            durations.append(max(0.0, float(frames[-1]["t"]) - float(frames[0]["t"])))
     if not durations:
         return 1000
     durations.sort()
