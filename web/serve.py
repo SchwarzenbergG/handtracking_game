@@ -13,6 +13,7 @@ from pathlib import Path
 from urllib.parse import unquote, urlparse
 
 import recordings
+import training
 
 ROOT = Path(__file__).resolve().parents[1]
 HOST = "127.0.0.1"
@@ -53,6 +54,16 @@ class Handler(SimpleHTTPRequestHandler):
             return "rename", rest[: -len("/rename")]
         return "item", rest
 
+    def training_route(self):
+        path = unquote(urlparse(self.path).path)
+        if path == "/api/training":
+            return "status"
+        if path == "/api/training/evaluate":
+            return "evaluate"
+        if path == "/api/training/model":
+            return "model"
+        return None
+
     def respond(self, status, payload):
         body = json.dumps(payload).encode("utf-8")
         self.send_response(status)
@@ -84,6 +95,8 @@ class Handler(SimpleHTTPRequestHandler):
             self.respond(409, {"error": f"{error} already exists"})
         except recordings.RecordingError as error:
             self.respond(400, {"error": str(error)})
+        except training.TrainingError as error:
+            self.respond(400, {"error": str(error)})
         except json.JSONDecodeError:
             self.respond(400, {"error": "Recording file is not valid JSONL"})
 
@@ -94,6 +107,9 @@ class Handler(SimpleHTTPRequestHandler):
             return
         if kind == "item":
             self.call(lambda: recordings.read_recording(name))
+            return
+        if self.training_route() == "status":
+            self.call(training.status)
             return
         super().do_GET()
 
@@ -119,9 +135,30 @@ class Handler(SimpleHTTPRequestHandler):
                 return recordings.rename_recording(name, payload.get("name"))
             self.call(rename)
             return
+        action = self.training_route()
+        if action == "evaluate":
+            def run():
+                length = int(self.headers.get("Content-Length", "0") or 0)
+                if length:
+                    self.rfile.read(min(length, MAX_BODY))
+                return training.evaluate()
+            self.call(run)
+            return
+        if action == "model":
+            def use_model():
+                length = int(self.headers.get("Content-Length", "0") or 0)
+                payload = self.read_json() if length else {}
+                if not isinstance(payload, dict):
+                    raise training.TrainingError("Body must be an object")
+                return training.activate(allow_synthetic=bool(payload.get("allowSynthetic")))
+            self.call(use_model)
+            return
         self.respond(404, {"error": "Unknown recording request"})
 
     def do_DELETE(self):
+        if self.training_route() == "model":
+            self.call(training.deactivate)
+            return
         kind, name = self.route()
         if kind != "item":
             self.respond(404, {"error": "Unknown recording request"})

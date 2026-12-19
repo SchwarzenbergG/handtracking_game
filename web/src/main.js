@@ -9,6 +9,7 @@ import { createScene } from "./scene.js";
 import { traceCurve } from "./shot.js";
 import { createSmoother } from "./smooth.js";
 import { createTracker, openCamera } from "./tracking.js";
+import { mountTraining } from "./training.js";
 
 const HOLD_FRAMES = 8;
 const COOLDOWN_MS = 800;
@@ -169,11 +170,19 @@ recordButton.addEventListener("click", () => {
 
 labelSelect.addEventListener("change", () => library.suggest(labelSelect.value));
 
+const training = mountTraining({
+  setStatus,
+  onModel(next) {
+    model = next;
+    deciderNode.textContent = next ? "classifier" : "rule";
+  },
+});
+
 window.addEventListener("resize", () => view.resize());
 
 window.addEventListener("keydown", (event) => {
   const element = event.target;
-  if (element && element.closest && element.closest("input, select, textarea, button, .guide, .library")) return;
+  if (element && element.closest && element.closest("input, select, textarea, button, .guide, .library, .side")) return;
   if (event.code !== "KeyF") return;
   event.preventDefault();
   const negated = toggleHandY();
@@ -197,6 +206,7 @@ async function main() {
   }
   library.setUnsaved(0);
   library.load(labelSelect.value);
+  training.load();
   setStatus("Room ready. Requesting the camera...");
   requestAnimationFrame(frame);
   try {

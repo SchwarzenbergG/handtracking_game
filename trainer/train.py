@@ -66,19 +66,30 @@ def fit(rows):
     return export_model(classifier, mean, scale)
 
 
+def write_model(rows, out):
+    if len(rows) < 4:
+        raise ValueError("Need at least 4 training frames")
+    try:
+        model = fit(rows)
+    except ValueError as error:
+        raise ValueError(f"Could not fit the model: {error}") from error
+    path = Path(out)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(model, indent=2), encoding="utf-8")
+    return model
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--data", default=str(ROOT / "trainer" / "data"))
     parser.add_argument("--out", default=str(ROOT / "web" / "models" / "gesture.json"))
     args = parser.parse_args()
     rows = load_rows(Path(args.data))
-    if len(rows) < 4:
-        raise SystemExit(f"Need capture rows in {args.data}")
-    model = fit(rows)
-    out = Path(args.out)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(model, indent=2), encoding="utf-8")
-    print(f"wrote {out}")
+    try:
+        write_model(rows, Path(args.out))
+    except ValueError as error:
+        raise SystemExit(error)
+    print(f"wrote {args.out}")
 
 
 if __name__ == "__main__":

@@ -57,8 +57,18 @@
     <p id="replay-state"></p>
     <ul id="recording-list"></ul>
   </aside>
-  <aside class="guide">
-    <details open>
+  <aside class="side">
+    <section class="training">
+      <h2>Training</h2>
+      <p id="decider-note">Checking the live decider...</p>
+      <div class="row">
+        <button id="evaluate" type="button">Evaluate</button>
+        <button id="activate" type="button">Use model</button>
+        <button id="deactivate" type="button">Use the rule</button>
+      </div>
+      <div id="report"></div>
+    </section>
+    <details class="guide">
       <summary>How to play and record</summary>
       <h2>View</h2>
       <p>The camera starts back from the front of the room. Arrow keys orbit that view. W moves closer and S moves further back. R returns to the start. The 3D hand is smoothed a little so it shakes less. F flips it upright. That flip is on by default for the laptop webcam.</p>
@@ -72,7 +82,7 @@
         <li>Replay plays that hand back into the room. Hold out marks a file for the evaluation set. Rename and Delete change the list. Download keeps a copy outside the server.</li>
       </ol>
       <h2>Train</h2>
-      <p>Saved files are already in <code>trainer/data</code>. From the project folder, run <code>python -m trainer.evaluate</code> and read <code>trainer/reports/latest.md</code>. When the web label holds up on the hold-out files, run <code>python -m trainer.train</code>. That writes <code>web/models/gesture.json</code>. Reload this page and Decider changes from <code>rule</code> to <code>classifier</code>. Delete that file to go back to the geometric rule. Train a camera capture, not the synthetic fixtures.</p>
+      <p>Evaluate scores the hold-out takes and leaves the live gesture on the geometric rule. Use model fits a classifier on the training takes only and the page starts using it. Use the rule deletes that model. The same steps from the project folder are <code>python -m trainer.evaluate</code> and <code>python -m trainer.train</code>. Train a camera capture. The synthetic fixtures are refused unless you confirm.</p>
       <p>Replay hit and Replay miss fire built-in aim samples with no camera. The preview and the 3D hand both use a mirror, so your right stays on the right. The hand in the room is the one that aims the thread.</p>
     </details>
   </aside>

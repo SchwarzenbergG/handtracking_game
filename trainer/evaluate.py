@@ -98,16 +98,26 @@ def hold_rate(test_rows, predictions, label="web", need=8):
     return kept / len(long_runs), len(long_runs)
 
 
-def main():
-    rows = load_rows(ROOT / "trainer" / "data")
+class ReportError(ValueError):
+    pass
+
+
+def evaluate_rows(rows):
     if len(rows) < 4:
-        raise SystemExit("No capture JSONL in trainer/data")
+        raise ReportError("Need at least 4 frames in trainer/data")
     train_rows, test_rows, how = split_rows(rows)
-    model = fit(train_rows)
+    if len(train_rows) < 4 or not test_rows:
+        raise ReportError("Keep a training take, and a hold-out take ending in _b, with frames in both")
+    try:
+        model = fit(train_rows)
+    except ValueError as error:
+        raise ReportError(f"Could not fit the model: {error}") from error
     predictions = [predict(model, row) for row in test_rows]
     pairs = list(zip((row["label"] for row in test_rows), predictions))
     names, matrix, table = scores([row["label"] for row in train_rows], pairs)
     rate, run_count = hold_rate(test_rows, predictions)
+    files = sorted({row["_file"] for row in rows})
+    synthetic = set(files) <= {"web_a.jsonl", "web_b.jsonl", "none_a.jsonl", "none_b.jsonl"}
     header = "| label | precision | recall | support |\n| --- | --- | --- | --- |\n"
     body = "\n".join(
         f"| {label} | {precision:.3f} | {recall:.3f} | {support} |"
@@ -117,14 +127,12 @@ def main():
         name + " " + " ".join(str(matrix[name][other]) for other in names)
         for name in names
     )
-    files = sorted({row["_file"] for row in rows})
-    synthetic = set(files) <= {"web_a.jsonl", "web_b.jsonl", "none_a.jsonl", "none_b.jsonl"}
     source = (
         "Source: `python -m trainer.make_synthetic`. These rows are jittered fixtures, not a camera capture. "
         "The live page keeps the geometric rule until a real capture is trained into `web/models/gesture.json`.\n\n"
         if synthetic else ""
     )
-    report = (
+    markdown = (
         "# Gesture evaluation\n\n"
         f"{source}"
         f"Hold-out: {how}.\n\n"
@@ -135,10 +143,42 @@ def main():
         f"Share of true `web` runs of at least 8 frames that stay `web` for 8 frames: "
         f"{rate:.3f} ({run_count} run{'s' if run_count != 1 else ''}).\n"
     )
+    return {
+        "holdout": how,
+        "trainRows": len(train_rows),
+        "testRows": len(test_rows),
+        "trainFiles": sorted({row["_file"] for row in train_rows}),
+        "testFiles": sorted({row["_file"] for row in test_rows}),
+        "synthetic": synthetic,
+        "labels": [
+            {"label": label, "precision": precision, "recall": recall, "support": support}
+            for label, precision, recall, support in table
+        ],
+        "confusion": {
+            "labels": names,
+            "rows": [[matrix[name][other] for other in names] for name in names],
+        },
+        "holdRate": rate,
+        "holdRuns": run_count,
+        "markdown": markdown,
+    }
+
+
+def write_evaluation(data_dir, report_path):
+    result = evaluate_rows(load_rows(Path(data_dir)))
+    path = Path(report_path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(result["markdown"], encoding="utf-8")
+    return result
+
+
+def main():
     out = ROOT / "trainer" / "reports" / "latest.md"
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(report, encoding="utf-8")
-    print(report)
+    try:
+        result = write_evaluation(ROOT / "trainer" / "data", out)
+    except ReportError as error:
+        raise SystemExit(error)
+    print(result["markdown"])
     print(f"wrote {out}")
 
 
