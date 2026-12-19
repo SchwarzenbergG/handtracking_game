@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hand tracking — web shot</title>
+  <link rel="stylesheet" href="styles.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+    }
+  }
+  </script>
+</head>
+<body>
+  <canvas id="room"></canvas>
+  <div class="preview">
+    <video id="cam" playsinline autoplay muted></video>
+    <canvas id="overlay"></canvas>
+  </div>
+  <header class="hud">
+    <p id="status">Starting...</p>
+    <dl>
+      <div><dt>Score</dt><dd id="score">0</dd></div>
+      <div><dt>Gesture</dt><dd id="gesture">none</dd></div>
+      <div><dt>Decider</dt><dd id="decider">rule</dd></div>
+      <div><dt>Hold</dt><dd id="hold">0/8</dd></div>
+      <div><dt>Checks</dt><dd id="checks">…</dd></div>
+    </dl>
+    <div class="row">
+      <label>Label <select id="label"><option>web</option><option>none</option></select></label>
+      <button id="record" type="button">Record</button>
+      <button id="download" type="button">Download JSONL</button>
+      <button id="replay-hit" type="button">Replay hit</button>
+      <button id="replay-miss" type="button">Replay miss</button>
+    </div>
+  </header>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

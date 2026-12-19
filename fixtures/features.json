@@ -1,0 +1,74 @@
+{
+  "web_pose": {
+    "thumb_ext": 1.838870114763159,
+    "thumb_curl": 2.7367008673047093,
+    "index_ext": 2.1611767469383087,
+    "index_curl": 3.1249828855359127,
+    "middle_ext": 0.9228014412645875,
+    "middle_curl": 1.5707963267948966,
+    "ring_ext": 0.9004957451256558,
+    "ring_curl": 1.7051177687478651,
+    "pinky_ext": 2.152366284163058,
+    "pinky_curl": 3.132105272220203
+  },
+  "web_pose_left": {
+    "thumb_ext": 1.838870114763159,
+    "thumb_curl": 2.7367008673047093,
+    "index_ext": 2.1611767469383087,
+    "index_curl": 3.1249828855359127,
+    "middle_ext": 0.9228014412645875,
+    "middle_curl": 1.5707963267948966,
+    "ring_ext": 0.9004957451256558,
+    "ring_curl": 1.7051177687478651,
+    "pinky_ext": 2.152366284163058,
+    "pinky_curl": 3.132105272220203
+  },
+  "open_palm": {
+    "thumb_ext": 1.8470962903655979,
+    "thumb_curl": 2.0344439357957027,
+    "index_ext": 2.1390050177017867,
+    "index_curl": 3.141592653589793,
+    "middle_ext": 2.2383879518165233,
+    "middle_curl": 3.141592653589793,
+    "ring_ext": 2.139440553591742,
+    "ring_curl": 3.141592653589793,
+    "pinky_ext": 2.007591205003163,
+    "pinky_curl": 3.141592653589793
+  },
+  "fist": {
+    "thumb_ext": 0.7196229171289245,
+    "thumb_curl": 1.846439126011162,
+    "index_ext": 0.8709883407113855,
+    "index_curl": 1.6814535479687918,
+    "middle_ext": 0.848528137423857,
+    "middle_curl": 1.6814535479687918,
+    "ring_ext": 0.8672512011478285,
+    "ring_curl": 1.6814535479687918,
+    "pinky_ext": 0.8951882978098825,
+    "pinky_curl": 1.6814535479687918
+  },
+  "aim_at_target": {
+    "thumb_ext": 0,
+    "thumb_curl": 0,
+    "index_ext": 2.2777155839239454,
+    "index_curl": 0.6828183109791537,
+    "middle_ext": 0,
+    "middle_curl": 0,
+    "ring_ext": 0,
+    "ring_curl": 0,
+    "pinky_ext": 0,
+    "pinky_curl": 0
+  },
+  "aim_at_wall": {
+    "thumb_ext": 0,
+    "thumb_curl": 0,
+    "index_ext": 1.7469281074217107,
+    "index_curl": 0.25044308961135237,
+    "middle_ext": 0,
+    "middle_curl": 0,
+    "ring_ext": 0,
+    "ring_curl": 0,
+    "pinky_ext": 0,
+    "pinky_curl": 0
+  }
+}

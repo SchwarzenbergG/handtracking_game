@@ -9,3 +9,10 @@ Running log for handtracking_game. Each completed step is recorded here, then co
 - Set the local HTTPS credential helper to GitHub CLI, matching the other repositories on this machine.
 - Started this progress log.
 - Created the public GitHub repository [SchwarzenbergG/handtracking_game](https://github.com/SchwarzenbergG/handtracking_game) and pushed `main`.
+- Added the browser demo in `web/`. `web/start.bat` serves it at http://127.0.0.1:8765/web/ . The webcam preview is mirrored; the 3D room uses the camera image.
+- Downloaded `hand_landmarker.task` (the model from the MediaPipe Hand Landmarker notebook) into `web/models/`.
+- Tracking uses MediaPipe Hand Landmarker in `VIDEO` mode and draws the 21 points on the preview.
+- The Three.js room shows the hand, a target, and a web strand. A web pose held for 8 frames fires from the index fingertip. Replay hit and Replay miss run with no camera. Open http://127.0.0.1:8765/web/?shot=1 to fire the aimed fixture on load.
+- The live decider is the geometric rule until `web/models/gesture.json` exists. Record writes a JSONL file for the trainer.
+- Fixture checks pass in `node web/test/check.mjs` and on the page (Checks reads `passed`).
+- The trainer is in `trainer/`. `features.py` matches the JavaScript features. `python -m trainer.make_synthetic`, `python -m trainer.train`, and `python -m trainer.evaluate` are the capture, fit, and report commands. `trainer/reports/latest.md` is from jittered fixtures, not a camera recording, so the page stays on the rule.
