@@ -96,3 +96,51 @@ button, select {
 }
 
 button:hover { border-color: #c9d2dc; }
+
+.guide {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  width: min(380px, calc(100vw - 330px));
+  max-height: calc(100% - 120px);
+  overflow: auto;
+  padding: 10px 14px 12px;
+  background: rgba(14, 18, 24, 0.88);
+  border: 1px solid #3a4656;
+  border-radius: 12px;
+}
+
+.guide summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+
+.guide h2 {
+  margin: 12px 0 4px;
+  font-size: 13px;
+  color: #c9d2dc;
+}
+
+.guide p,
+.guide li {
+  margin: 0 0 6px;
+  font-size: 13px;
+}
+
+.guide ol {
+  margin: 0;
+  padding-left: 1.2em;
+}
+
+.guide code {
+  font-family: Consolas, monospace;
+  font-size: 12px;
+}
+
+@media (max-width: 720px) {
+  .guide {
+    left: 16px;
+    width: auto;
+    max-height: 42%;
+  }
+}

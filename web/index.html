@@ -42,6 +42,24 @@
       <button id="replay-miss" type="button">Replay miss</button>
     </div>
   </header>
+  <aside class="guide">
+    <details open>
+      <summary>How to play and record</summary>
+      <h2>Gesture</h2>
+      <p>One hand. Extend the index and the pinky, and curl the middle and the ring. The thumb is ignored. Hold that shape until Hold reaches 8/8. A thread leaves the index fingertip and follows the finger. Point the finger into the room, right side up, at the red target on the far wall. The next shot waits about 0.8 seconds.</p>
+      <h2>Record</h2>
+      <ol>
+        <li>Choose <code>web</code> while you hold the gesture, or <code>none</code> for other poses (open palm, fist, relaxed hand).</li>
+        <li>Press Record, hold the pose, then press Stop. The button counts frames. Only frames with a hand are stored.</li>
+        <li>Press Download JSONL. The file contains every take since the page was opened, one frame per line, with the label that was selected.</li>
+        <li>Reload before the next file, or the new download still includes the earlier take. Name training takes <code>web_a.jsonl</code> and <code>none_a.jsonl</code>. Name a second take of each <code>web_b.jsonl</code> and <code>none_b.jsonl</code>. Files ending in <code>_b</code> are the hold-out set.</li>
+        <li>Put the files in <code>trainer/data</code> in the project folder. That folder is not committed.</li>
+      </ol>
+      <h2>Train</h2>
+      <p>From the project folder, run <code>python -m trainer.evaluate</code> and read <code>trainer/reports/latest.md</code>. When the web label holds up on the <code>_b</code> files, run <code>python -m trainer.train</code>. That writes <code>web/models/gesture.json</code>. Reload this page and Decider changes from <code>rule</code> to <code>classifier</code>. Delete that file to go back to the geometric rule. Train a camera capture, not the synthetic fixtures.</p>
+      <p>Replay hit and Replay miss fire built-in aim samples with no camera. The small preview is a mirror; the hand in the room is the one that aims the thread.</p>
+    </details>
+  </aside>
   <script type="module" src="src/main.js"></script>
 </body>
 </html>

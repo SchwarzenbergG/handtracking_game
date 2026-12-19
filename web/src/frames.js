@@ -1,13 +1,16 @@
 // The only MediaPipe → room conversion.
 //
 // Image landmarks: x right, y down, origin at the top-left, both in [0, 1].
-// World landmarks are meters with the origin at the hand center. This file
-// assumes the world axes match the image: +x right, +y down, +z away from
-// the camera. A live upright palm that disagrees is fixed here, then the
-// fixture in poses.js is updated to the measured result.
+// They only place the wrist. The hand shape comes from world landmarks,
+// meters with the origin at the hand center.
+//
+// Measured from a live upright hand: world +x is image right, world +y is
+// up, and world +z points toward the camera. Fingers aimed at the far wall
+// have negative world z. An earlier mapping negated y and z, so the hand
+// was upside down and pointed at the viewer.
 //
 // Room: Three.js, y up. The camera sits on +z and looks toward −z, so a
-// point nearer the camera has a larger z.
+// point nearer the camera has a larger z. World y and z already match that.
 
 export const ROOM = {
   spanX: 2.4,
@@ -30,8 +33,8 @@ export function imageWristToRoom(landmark) {
 export function worldOffsetToRoom(delta) {
   return {
     x: delta.x * ROOM.scale,
-    y: -delta.y * ROOM.scale,
-    z: -delta.z * ROOM.scale,
+    y: delta.y * ROOM.scale,
+    z: delta.z * ROOM.scale,
   };
 }
 

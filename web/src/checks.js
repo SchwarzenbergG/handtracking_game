@@ -22,6 +22,17 @@ export function runChecks() {
     failures.push("index tip is not nearer the camera than its MCP");
   }
 
+  const probe = placeHand({
+    handedness: "Right",
+    landmarks: [{ x: 0.5, y: 0.5, z: 0 }],
+    worldLandmarks: [
+      { x: 0, y: 0, z: 0 },
+      { x: 0, y: 0.1, z: -0.1 },
+    ],
+  });
+  if (!(probe[1].y > probe[0].y)) failures.push("positive world y is not up");
+  if (!(probe[1].z < probe[0].z)) failures.push("negative world z does not point into the room");
+
   const web = decideRule(poses.web_pose);
   const webLeft = decideRule(poses.web_pose_left);
   const open = decideRule(poses.open_palm);
