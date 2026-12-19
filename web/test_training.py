@@ -14,18 +14,22 @@ from serve import Handler
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def write_capture(directory, name, pose, label, count):
+def write_capture(directory, name, pose, label, sequences, frames=4):
     sample = json.loads((ROOT / "fixtures" / "samples.json").read_text(encoding="utf-8"))[pose]
     lines = []
-    for index in range(count):
-        row = {
-            "label": label,
-            "handedness": sample["handedness"],
-            "landmarks": sample["landmarks"],
-            "worldLandmarks": sample["worldLandmarks"],
-            "t": index * 40,
-        }
-        lines.append(json.dumps(row))
+    stamp = 0
+    for seq in range(1, sequences + 1):
+        for _ in range(frames):
+            row = {
+                "label": label,
+                "seq": seq,
+                "handedness": sample["handedness"],
+                "landmarks": sample["landmarks"],
+                "worldLandmarks": sample["worldLandmarks"],
+                "t": stamp,
+            }
+            stamp += 40
+            lines.append(json.dumps(row))
     (directory / name).write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
@@ -48,27 +52,34 @@ def main():
         report_md = root / "latest.md"
         report_json = root / "latest.json"
         model = root / "gesture.json"
-        for name, pose, label, count in (
-            ("web_a.jsonl", "web_pose", "web", 8),
-            ("none_a.jsonl", "open_palm", "none", 8),
-            ("web_b.jsonl", "web_pose", "web", 10),
-            ("none_b.jsonl", "open_palm", "none", 4),
+        for name, pose, label, sequences in (
+            ("web_a.jsonl", "web_pose", "web", 4),
+            ("none_a.jsonl", "open_palm", "none", 4),
+            ("web_b.jsonl", "web_pose", "web", 2),
+            ("none_b.jsonl", "open_palm", "none", 2),
         ):
-            write_capture(data, name, pose, label, count)
+            write_capture(data, name, pose, label, sequences)
 
         report = training.evaluate(data, report_json, report_md)
         assert report["synthetic"] is True
-        assert report["testRows"] == 14
+        assert report["unit"] == "gesture"
+        assert report["trainRows"] == 8
+        assert report["testRows"] == 4
         assert report["holdRate"] == 1
+        assert report["holdRuns"] == 2
         assert all(item["precision"] == 1 for item in report["labels"])
-        assert "Hold-out: files ending in _b.jsonl" in report_md.read_text(encoding="utf-8")
+        text = report_md.read_text(encoding="utf-8")
+        assert "Hold-out: files ending in _b.jsonl" in text
+        assert "gestures recognized" in text
         try:
             training.activate(data_dir=data, model_path=model)
             raise SystemExit("synthetic model was accepted")
         except training.TrainingError:
             pass
         used = training.activate(allow_synthetic=True, data_dir=data, model_path=model)
-        assert used["active"] is True and used["trainRows"] == 16
+        assert used["active"] is True and used["trainRows"] == 8
+        assert used["model"]["kind"] == "sequence"
+        assert used["model"]["windowMs"] == 400
         assert model.is_file()
         state = training.status(data, model, report_json, report_md)
         assert state["active"] is True and state["report"]["holdRate"] == 1
@@ -89,7 +100,7 @@ def main():
             status, body = request(port, "POST", "/api/training/model", {})
             assert status == 400, body
             status, body = request(port, "POST", "/api/training/model", {"allowSynthetic": True})
-            assert status == 200 and body["model"]["labels"]
+            assert status == 200 and body["model"]["kind"] == "sequence" and body["model"]["labels"]
             status, body = request(port, "GET", "/api/training")
             assert status == 200 and body["active"] is True
             status, body = request(port, "DELETE", "/api/training/model")

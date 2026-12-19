@@ -55,7 +55,8 @@ export function mountLibrary({ getRows, onReplay, onStop, onSaved, onClear, setS
     meta.className = "rec-meta";
     const labels = item.labels.length ? item.labels.join(", ") : "no label";
     const when = new Date(item.modified * 1000).toLocaleString();
-    meta.textContent = `${item.frames} frames · ${labels}${item.holdout ? " · hold-out" : ""} · ${when}`;
+    const gestures = item.gestures == null ? "" : `${item.gestures} gesture${item.gestures === 1 ? "" : "s"} · `;
+    meta.textContent = `${gestures}${item.frames} frames · ${labels}${item.holdout ? " · hold-out" : ""} · ${when}`;
     if (item.error) meta.textContent += ` · ${item.error}`;
     const actions = document.createElement("div");
     actions.className = "row";
@@ -150,7 +151,7 @@ export function mountLibrary({ getRows, onReplay, onStop, onSaved, onClear, setS
     event.preventDefault();
     const rows = getRows();
     if (!rows.length) {
-      setStatus("Nothing to save. Record a hand first.");
+      setStatus("Nothing to save. Record a gesture first.");
       return;
     }
     const name = nameInput.value.trim();
@@ -183,9 +184,9 @@ export function mountLibrary({ getRows, onReplay, onStop, onSaved, onClear, setS
   });
 
   clearButton.addEventListener("click", () => {
-    if (getRows().length && !window.confirm("Clear the unsaved frames?")) return;
+    if (getRows().length && !window.confirm("Clear the unsaved gestures?")) return;
     onClear();
-    setStatus("Unsaved frames cleared.");
+    setStatus("Unsaved gestures cleared.");
   });
 
   downloadButton.addEventListener("click", () => {
@@ -209,8 +210,10 @@ export function mountLibrary({ getRows, onReplay, onStop, onSaved, onClear, setS
         setStatus(`Recording list failed: ${error.message}. Run web/start.bat again.`);
       }
     },
-    setUnsaved(count) {
-      unsaved.textContent = `Unsaved: ${count} frame${count === 1 ? "" : "s"}`;
+    setUnsaved(gestures, frames) {
+      const takes = gestures || 0;
+      const count = frames || 0;
+      unsaved.textContent = `Unsaved: ${takes} gesture${takes === 1 ? "" : "s"}, ${count} frame${count === 1 ? "" : "s"}`;
     },
     setPlaying(name) {
       playing = name;

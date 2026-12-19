@@ -25,9 +25,13 @@ export function mountTraining({ setStatus, onModel }) {
 
   function showStatus(body) {
     synthetic = Boolean(body.synthetic);
-    note.textContent = body.active
-      ? "Live decider: classifier. The model was fit on the training takes. Hold-out takes were left out."
-      : "Live decider: geometric rule. Evaluate, then use the model when the hold-out looks right.";
+    if (!body.active) {
+      note.textContent = "Live decider: geometric rule. Record each gesture as a movement, evaluate, then use the model.";
+    } else if (body.kind === "sequence") {
+      note.textContent = "Live decider: movement classifier. It was fit on the training gestures. Hold-out takes were left out.";
+    } else {
+      note.textContent = "Live decider: still-frame classifier. Record each gesture as a movement, then use the model to recognize that motion.";
+    }
     if (body.report) showReport(body.report);
   }
 
@@ -51,16 +55,21 @@ export function mountTraining({ setStatus, onModel }) {
       warning.textContent = "These files are the synthetic fixtures, not a camera capture. The numbers describe that toy set.";
       report.append(warning);
     }
+    const gestures = body.unit === "gesture";
     const summary = document.createElement("p");
-    summary.textContent = `${body.trainRows} training frames, ${body.testRows} test frames. ${body.holdout}.`;
+    summary.textContent = gestures
+      ? `${body.trainRows} training gestures, ${body.testRows} test gestures. ${body.holdout}.`
+      : `${body.trainRows} training frames, ${body.testRows} test frames. ${body.holdout}.`;
     const rate = document.createElement("p");
     rate.className = "metric";
     const percent = Math.round(body.holdRate * 1000) / 10;
     rate.textContent = `${percent}%`;
     const caption = document.createElement("p");
     caption.className = "rec-meta";
-    caption.textContent = `of ${body.holdRuns} true web run${body.holdRuns === 1 ? "" : "s"} held for 8 frames`;
-    report.append(summary, rate, caption, scoreTable(body.labels), confusionTable(body.confusion));
+    caption.textContent = gestures
+      ? `of ${body.holdRuns} test web gesture${body.holdRuns === 1 ? "" : "s"} recognized`
+      : `of ${body.holdRuns} true web run${body.holdRuns === 1 ? "" : "s"} held for 8 frames`;
+    report.append(summary, rate, caption, scoreTable(body.labels, gestures), confusionTable(body.confusion));
     const files = document.createElement("p");
     files.className = "rec-meta";
     files.textContent = `Train: ${body.trainFiles.join(", ") || "none"}. Test: ${body.testFiles.join(", ") || "none"}.`;
@@ -115,7 +124,7 @@ export function mountTraining({ setStatus, onModel }) {
       if (!response.ok) throw new Error(await readError(response));
       const body = await response.json();
       onModel(body.model);
-      note.textContent = `Live decider: classifier, fit on ${body.trainRows} frames.`;
+      note.textContent = `Live decider: movement classifier, fit on ${body.trainRows} gestures. It watches the last ${body.model.windowMs} ms.`;
       setStatus("The page is using the trained model.");
     } catch (error) {
       setStatus(error.message);
@@ -142,10 +151,10 @@ export function mountTraining({ setStatus, onModel }) {
   return { load };
 }
 
-function scoreTable(labels) {
+function scoreTable(labels, gestures) {
   const table = document.createElement("table");
   const head = document.createElement("tr");
-  for (const name of ["Label", "Precision", "Recall", "Frames"]) {
+  for (const name of ["Label", "Precision", "Recall", gestures ? "Gestures" : "Frames"]) {
     const cell = document.createElement("th");
     cell.textContent = name;
     head.append(cell);

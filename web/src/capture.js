@@ -1,9 +1,21 @@
 export function createCapture() {
   const rows = [];
+  let nextSeq = 1;
+  let current = null;
+
   return {
-    add(sample, label) {
+    start(label) {
+      current = { seq: nextSeq, label };
+      nextSeq += 1;
+    },
+    stop() {
+      current = null;
+    },
+    add(sample) {
+      if (!current) return;
       rows.push({
-        label,
+        label: current.label,
+        seq: current.seq,
         handedness: sample.handedness,
         landmarks: sample.landmarks,
         worldLandmarks: sample.worldLandmarks,
@@ -13,11 +25,20 @@ export function createCapture() {
     count() {
       return rows.length;
     },
+    gestures() {
+      return new Set(rows.map((row) => row.seq)).size;
+    },
     rows() {
       return rows.map((row) => ({ ...row }));
     },
     clear() {
       rows.length = 0;
+      if (current) {
+        current = { seq: nextSeq, label: current.label };
+        nextSeq += 1;
+      } else {
+        nextSeq = 1;
+      }
     },
   };
 }

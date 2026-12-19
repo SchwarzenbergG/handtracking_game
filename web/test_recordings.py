@@ -44,11 +44,20 @@ def main():
         root = Path(directory)
         saved = recordings.save_recording("web_a.jsonl", [frame(), frame(stamp=30)], data_dir=root)
         assert saved["frames"] == 2
+        assert saved["gestures"] == 1
         assert saved["holdout"] is False
         listed = recordings.list_recordings(root)
         assert [item["name"] for item in listed] == ["web_a.jsonl"]
         loaded = recordings.read_recording("web_a.jsonl", root)
         assert loaded["rows"][1]["t"] == 30
+        assert loaded["rows"][0]["seq"] == 0
+        kept = recordings.clean_rows([frame(), {**frame(stamp=10), "seq": 4}])
+        assert kept[0]["seq"] == 0 and kept[1]["seq"] == 4
+        try:
+            recordings.clean_rows([{**frame(), "seq": "no"}])
+            raise SystemExit("bad gesture number was allowed")
+        except recordings.RecordingError:
+            pass
         try:
             recordings.save_recording("web_a.jsonl", [frame()], data_dir=root)
             raise SystemExit("overwrite was allowed")

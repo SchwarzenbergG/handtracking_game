@@ -1,7 +1,8 @@
 """Recordings stored as JSONL for the trainer.
 
 Files live in trainer/data and stay out of git. Each line is one frame:
-label, handedness, landmarks, worldLandmarks, and t.
+label, seq, handedness, landmarks, worldLandmarks, and t.
+seq is the gesture take. Older files omit it and count as one gesture.
 """
 
 import json
@@ -74,8 +75,15 @@ def clean_rows(rows):
             stamp = int(row.get("t") or 0)
         except (TypeError, ValueError) as error:
             raise RecordingError("Frame time is not a number") from error
+        try:
+            seq = int(row.get("seq") or 0)
+        except (TypeError, ValueError) as error:
+            raise RecordingError("Gesture number is not a number") from error
+        if seq < 0 or seq > 1000000:
+            raise RecordingError("Gesture number is out of range")
         cleaned.append({
             "label": label,
+            "seq": seq,
             "handedness": handedness,
             "landmarks": _points(row.get("landmarks"), "landmarks"),
             "worldLandmarks": _points(row.get("worldLandmarks"), "worldLandmarks"),
@@ -87,6 +95,7 @@ def clean_rows(rows):
 def _summary(path):
     labels = set()
     frames = 0
+    seqs = set()
     error = None
     try:
         for line in path.read_text(encoding="utf-8").splitlines():
@@ -97,12 +106,17 @@ def _summary(path):
             label = row.get("label")
             if isinstance(label, str):
                 labels.add(label)
+            try:
+                seqs.add(int(row.get("seq") or 0))
+            except (TypeError, ValueError):
+                seqs.add(0)
     except (OSError, json.JSONDecodeError) as exc:
         error = str(exc)
     stat = path.stat()
     item = {
         "name": path.name,
         "frames": frames,
+        "gestures": len(seqs) if frames else 0,
         "labels": sorted(labels),
         "bytes": stat.st_size,
         "modified": int(stat.st_mtime),

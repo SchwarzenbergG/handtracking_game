@@ -229,6 +229,15 @@ export function createScene(canvas) {
     return scored;
   }
 
+  function clearStrands() {
+    for (const strand of strands) {
+      scene.remove(strand.mesh);
+      strand.mesh.geometry.dispose();
+      strand.mesh.material.dispose();
+    }
+    strands.length = 0;
+  }
+
   resize();
-  return { resize, updateHand, launch, update, target };
+  return { resize, updateHand, launch, update, clearStrands, target };
 }

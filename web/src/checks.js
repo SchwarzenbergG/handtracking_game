@@ -1,7 +1,8 @@
 import { HOME_VIEW, orbitOffset } from "./camera.js";
 import { ROOM, aimRay, handYNegated, placeHand } from "./frames.js";
-import { featureVector } from "./features.js";
+import { FEATURE_NAMES, featureVector } from "./features.js";
 import { decideRule } from "./gestures.js";
+import { SEQUENCE_NAMES, sequenceVector } from "./sequence.js";
 import { allPoses } from "./poses.js";
 import { traceCurve } from "./shot.js";
 import { frameIndex, holdoutName, suggestName, timedRows } from "./playback.js";
@@ -79,6 +80,41 @@ export function runChecks() {
   if (webLeft.name !== "web") failures.push("mirrored left web pose was not recognized");
   if (open.name !== "none") failures.push("open palm fired the web rule");
   if (closed.name !== "none") failures.push("fist fired the web rule");
+
+  const start = poses.web_pose;
+  const moved = {
+    handedness: start.handedness,
+    t: 500,
+    worldLandmarks: start.worldLandmarks,
+    landmarks: start.landmarks.map((point) => ({ x: point.x + 0.1, y: point.y, z: point.z })),
+  };
+  const motion = sequenceVector([{ ...start, t: 0 }, moved]);
+  const still = sequenceVector([{ ...start, t: 0 }]);
+  const shape = featureVector(start);
+  if (!close(motion[SEQUENCE_NAMES.indexOf("duration")], 0.5)) {
+    failures.push("gesture duration is not 0.5 s");
+  }
+  if (!close(motion[SEQUENCE_NAMES.indexOf("wrist_dx")], 0.1)) {
+    failures.push("wrist did not move 0.1");
+  }
+  if (!close(motion[SEQUENCE_NAMES.indexOf("index_dx")], 0.1)) {
+    failures.push("index tip did not move 0.1");
+  }
+  if (!close(motion[SEQUENCE_NAMES.indexOf("wrist_path")], 0.1)) {
+    failures.push("wrist path is not 0.1");
+  }
+  if (!close(still[SEQUENCE_NAMES.indexOf("duration")], 0)) {
+    failures.push("one frame has a duration");
+  }
+  if (!close(still[SEQUENCE_NAMES.indexOf("wrist_dx")], 0)) {
+    failures.push("one frame has a wrist move");
+  }
+  if (!close(still[SEQUENCE_NAMES.indexOf("index_ext_delta")], 0)) {
+    failures.push("one frame changed shape");
+  }
+  if (!close(still[SEQUENCE_NAMES.indexOf("index_ext_mean")], shape[FEATURE_NAMES.indexOf("index_ext")])) {
+    failures.push("sequence mean dropped the hand shape");
+  }
 
   const right = featureVector(poses.web_pose);
   const left = featureVector(poses.web_pose_left);

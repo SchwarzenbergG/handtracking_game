@@ -1,4 +1,5 @@
 import { featureMap, featureVector } from "./features.js";
+import { sequenceVector } from "./sequence.js";
 
 // Tuned to fixtures/samples.json: web_pose passes, open_palm and fist do not.
 // A straight finger has curl near π and extension well above 1.
@@ -34,8 +35,7 @@ function softmax(scores) {
   return exps.map((value) => value / sum);
 }
 
-export function decideLinear(sample, model) {
-  const values = featureVector(sample);
+function classify(values, model, decider) {
   const scaled = values.map((value, index) => {
     const spread = model.scale[index] || 1;
     return (value - model.mean[index]) / spread;
@@ -56,11 +56,26 @@ export function decideLinear(sample, model) {
   return {
     name: model.labels[best],
     score: probabilities[best],
-    decider: "classifier",
+    decider,
   };
 }
 
+export function decideLinear(sample, model) {
+  return classify(featureVector(sample), model, "classifier");
+}
+
+// A flick is several samples. Fewer than four frames has no path yet.
+export function decideSequence(frames, model) {
+  if (!model || model.kind !== "sequence" || !frames || frames.length < 4) {
+    return { name: "none", score: 0, decider: "movement" };
+  }
+  return classify(sequenceVector(frames), model, "movement");
+}
+
 export function decide(sample, model) {
+  if (model && model.kind === "sequence") {
+    return { name: "none", score: 0, decider: "movement" };
+  }
   if (model) return decideLinear(sample, model);
   return decideRule(sample);
 }

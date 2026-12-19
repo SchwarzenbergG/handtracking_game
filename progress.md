@@ -23,3 +23,5 @@ Running log for handtracking_game. Each completed step is recorded here, then co
 - Mirrored room x so the 3D hand matches the preview. Image right and world +x now land on the screen left. The sign change is in `imageWristToRoom` and `worldOffsetToRoom`.
 - Recordings are stored by `web/serve.py` under `/api/recordings` as JSONL in `trainer/data`. The page lists them and can save, replay, rename, hold out, download, and delete.
 - The page evaluates the hold-out takes and can switch the live decider. Use model fits only the training takes into `web/models/gesture.json`. Use the rule deletes that file. Synthetic fixtures are refused unless the page confirms.
+- Clear webs, and the C key, remove the drawn threads. The score stays.
+- Record to Stop is one gesture movement. The trainer fits and evaluates whole gestures. A movement model watches that motion; the hand-shape rule and an older still-frame model stay in use until Use model.

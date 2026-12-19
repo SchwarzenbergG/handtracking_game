@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from trainer.evaluate import ReportError, evaluate_rows, split_rows
+from trainer.evaluate import ReportError, evaluate_rows, split_sequences
 from trainer.train import load_rows, write_model
 
 DATA = ROOT / "trainer" / "data"
@@ -40,6 +40,19 @@ def _read_report(report_json, report_md):
     return None
 
 
+def model_kind(model_path):
+    path = Path(model_path)
+    if not path.is_file():
+        return None
+    try:
+        body = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    if not isinstance(body, dict):
+        return None
+    return body.get("kind") or "frame"
+
+
 def status(data_dir=None, model_path=None, report_json=None, report_md=None):
     model = Path(model_path or MODEL)
     report = _read_report(Path(report_json or REPORT_JSON), Path(report_md or REPORT_MD))
@@ -47,6 +60,7 @@ def status(data_dir=None, model_path=None, report_json=None, report_md=None):
     files = sorted({row["_file"] for row in rows})
     return {
         "active": model.is_file(),
+        "kind": model_kind(model),
         "frames": len(rows),
         "files": files,
         "synthetic": bool(files) and set(files) <= SYNTHETIC,
@@ -80,17 +94,17 @@ def activate(allow_synthetic=False, data_dir=None, model_path=None):
             raise TrainingError(
                 "These recordings are the synthetic fixtures. Confirm on the page to use them as the live model."
             )
-        train_rows, test_rows, how = split_rows(rows)
-        if len(train_rows) < 4:
-            raise TrainingError("Need at least 4 training frames. Hold-out files are not used for the live model.")
+        train_seqs, test_seqs, how = split_sequences(rows)
+        if len(train_seqs) < 4:
+            raise TrainingError("Need at least 4 training gestures. Hold-out files are not used for the live model.")
         try:
-            model = write_model(train_rows, destination)
+            model = write_model(train_seqs, destination)
         except ValueError as error:
             raise TrainingError(str(error)) from error
     return {
         "active": True,
-        "trainRows": len(train_rows),
-        "testRows": len(test_rows),
+        "trainRows": len(train_seqs),
+        "testRows": len(test_seqs),
         "holdout": how,
         "labels": model["labels"],
         "model": model,
