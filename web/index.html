@@ -5,6 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Hand tracking — web shot</title>
   <link rel="stylesheet" href="styles.css">
+  <script>
+    window.addEventListener("error", (event) => {
+      const status = document.querySelector("#status");
+      if (status) status.textContent = "Page error: " + (event.message || "script failed to load");
+    });
+  </script>
   <script type="importmap">
   {
     "imports": {

@@ -16,3 +16,4 @@ Running log for handtracking_game. Each completed step is recorded here, then co
 - The live decider is the geometric rule until `web/models/gesture.json` exists. Record writes a JSONL file for the trainer.
 - Fixture checks pass in `node web/test/check.mjs` and on the page (Checks reads `passed`).
 - The trainer is in `trainer/`. `features.py` matches the JavaScript features. `python -m trainer.make_synthetic`, `python -m trainer.train`, and `python -m trainer.evaluate` are the capture, fit, and report commands. `trainer/reports/latest.md` is from jittered fixtures, not a camera recording, so the page stays on the rule.
+- Fixed the dead page on port 8765. The old `python -m http.server` process accepted connections and closed them with no response. `web/start.bat` now stops a stuck listener and runs `web/serve.py`. The page shows a script-load error in the status line instead of staying on "Starting...".
