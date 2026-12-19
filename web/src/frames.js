@@ -9,8 +9,11 @@
 // have negative world z. Mapping +y straight up left the hand upside down,
 // so the default negates y. Press F to switch that for another camera.
 //
-// Room: Three.js, y up. The camera sits on +z and looks toward −z, so a
-// point nearer the camera has a larger z. World z already matches that.
+// The preview is mirrored. Room x is negated so the 3D hand matches that
+// mirror: image right, and world +x, land on screen left. Screen right is
+// room +x while the camera sits on +z looking toward −z.
+//
+// Room y is up. A point nearer the camera has a larger z. World z matches that.
 
 export const ROOM = {
   spanX: 2.4,
@@ -24,7 +27,7 @@ export const ROOM = {
 
 export function imageWristToRoom(landmark) {
   return {
-    x: (landmark.x - 0.5) * ROOM.spanX,
+    x: (0.5 - landmark.x) * ROOM.spanX,
     y: ROOM.baseY + (0.5 - landmark.y) * ROOM.spanY,
     z: ROOM.handZ,
   };
@@ -43,7 +46,7 @@ export function toggleHandY() {
 
 export function worldOffsetToRoom(delta) {
   return {
-    x: delta.x * ROOM.scale,
+    x: -delta.x * ROOM.scale,
     y: (negateY ? -delta.y : delta.y) * ROOM.scale,
     z: delta.z * ROOM.scale,
   };

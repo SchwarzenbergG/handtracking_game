@@ -17,8 +17,8 @@ export function runChecks() {
   if (!(upright[9].y > upright[0].y)) {
     failures.push("middle MCP is not above the wrist");
   }
-  if (!(upright[5].x < upright[17].x)) {
-    failures.push("index MCP is not to the subject's right of the pinky");
+  if (!(upright[5].x > upright[17].x)) {
+    failures.push("index is not on the screen-right of the pinky");
   }
   if (!(upright[8].z > upright[5].z)) {
     failures.push("index tip is not nearer the camera than its MCP");
@@ -35,6 +35,16 @@ export function runChecks() {
   });
   if (!(probe[1].y > probe[0].y)) failures.push("negative world y is not up");
   if (!(probe[1].z < probe[0].z)) failures.push("negative world z does not point into the room");
+  const imageRight = placeHand({
+    handedness: "Right",
+    landmarks: [{ x: 0.8, y: 0.5, z: 0 }],
+    worldLandmarks: [
+      { x: 0, y: 0, z: 0 },
+      { x: 0.1, y: 0, z: 0 },
+    ],
+  });
+  if (!(imageRight[0].x < 0)) failures.push("image right is not on the screen left");
+  if (!(imageRight[1].x < imageRight[0].x)) failures.push("world +x is not on the screen left");
 
   const behind = orbitOffset(0, 0, 1);
   if (!(behind.z > 0.9 && Math.abs(behind.x) < 1e-6)) failures.push("zero yaw is not on +z");

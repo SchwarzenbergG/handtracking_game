@@ -20,3 +20,4 @@ Running log for handtracking_game. Each completed step is recorded here, then co
 - Turned the live hand upright and aimed it into the room. A real hand was upside down and pointed at the viewer, so MediaPipe world +y is up and world +z points toward the camera. The sign change is only in `worldOffsetToRoom`. Fixture checks still pass.
 - Added a "How to play and record" panel on the page: the web gesture, how to save labeled JSONL takes, and the evaluate and train commands.
 - Moved the camera back from the front of the room. Arrow keys orbit, W and S dolly, and R resets. The laptop webcam still drew the hand upside down, so world y is negated by default and F switches it. A short smoother damps the 3D hand.
+- Mirrored room x so the 3D hand matches the preview. Image right and world +x now land on the screen left. The sign change is in `imageWristToRoom` and `worldOffsetToRoom`.

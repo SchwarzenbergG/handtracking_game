@@ -2,7 +2,8 @@
 // in frames.js: +x image right, +y down, +z toward the camera.
 // On a right hand facing the camera, the index sits at −x of the pinky.
 // Fingers that point up have negative world y. Fingers aimed into the room
-// have negative world z.
+// have negative world z. The room view negates x; these numbers stay in
+// the camera frame.
 
 function point(x, y, z) {
   return { x, y, z };
