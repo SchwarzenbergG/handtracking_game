@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { HOME_VIEW, orbitOffset } from "./camera.js";
 import { ROOM } from "./frames.js";
 import { curvePoint } from "./shot.js";
 
@@ -35,8 +36,38 @@ export function createScene(canvas) {
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(50, 1, 0.05, 40);
-  camera.position.set(0, 1.55, 1.85);
-  camera.lookAt(0, 1.35, -4);
+  const look = new THREE.Vector3(HOME_VIEW.lookX, HOME_VIEW.lookY, HOME_VIEW.lookZ);
+  let yaw = HOME_VIEW.yaw;
+  let pitch = HOME_VIEW.pitch;
+  let radius = HOME_VIEW.radius;
+  const held = new Set();
+
+  function placeCamera() {
+    const offset = orbitOffset(yaw, pitch, radius);
+    camera.position.set(look.x + offset.x, look.y + offset.y, look.z + offset.z);
+    camera.lookAt(look);
+  }
+
+  function viewKey(event) {
+    const element = event.target;
+    if (element && element.closest && element.closest("input, select, textarea, button, .guide")) return false;
+    return ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "KeyW", "KeyS", "KeyR"].includes(event.code);
+  }
+
+  window.addEventListener("keydown", (event) => {
+    if (!viewKey(event)) return;
+    held.add(event.code);
+    if (event.code === "KeyR") {
+      yaw = HOME_VIEW.yaw;
+      pitch = HOME_VIEW.pitch;
+      radius = HOME_VIEW.radius;
+    }
+    event.preventDefault();
+  });
+  window.addEventListener("keyup", (event) => {
+    held.delete(event.code);
+  });
+  placeCamera();
 
   scene.add(new THREE.AmbientLight(0xffffff, 0.55));
   const key = new THREE.DirectionalLight(0xfff4e5, 1.1);
@@ -167,6 +198,17 @@ export function createScene(canvas) {
   }
 
   function update(dt) {
+    const step = Math.min(Math.max(dt, 0), 0.05);
+    if (held.has("ArrowLeft")) yaw -= 0.9 * step;
+    if (held.has("ArrowRight")) yaw += 0.9 * step;
+    if (held.has("ArrowUp")) pitch += 0.7 * step;
+    if (held.has("ArrowDown")) pitch -= 0.7 * step;
+    if (held.has("KeyW")) radius -= 2.4 * step;
+    if (held.has("KeyS")) radius += 2.4 * step;
+    pitch = Math.max(-1, Math.min(1, pitch));
+    radius = Math.max(1.8, Math.min(14, radius));
+    placeCamera();
+
     let scored = 0;
     for (const strand of strands) {
       if (!strand.done) {

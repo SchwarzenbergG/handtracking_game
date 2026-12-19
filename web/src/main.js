@@ -1,10 +1,11 @@
 import { createCapture } from "./capture.js";
 import { runChecks } from "./checks.js";
-import { aimRay, placeHand, ROOM } from "./frames.js";
+import { aimRay, placeHand, ROOM, toggleHandY } from "./frames.js";
 import { decide } from "./gestures.js";
 import { allPoses } from "./poses.js";
 import { createScene } from "./scene.js";
 import { traceCurve } from "./shot.js";
+import { createSmoother } from "./smooth.js";
 import { createTracker, openCamera } from "./tracking.js";
 
 const HOLD_FRAMES = 8;
@@ -24,6 +25,7 @@ const labelSelect = document.querySelector("#label");
 const checkNode = document.querySelector("#checks");
 
 const view = createScene(canvas);
+const hand = createSmoother(0.07);
 const capture = createCapture();
 const poses = allPoses();
 
@@ -52,14 +54,14 @@ function fireFrom(points) {
   view.launch(ray.origin, ray.direction, hit);
 }
 
-function consider(sample) {
+function consider(sample, points) {
   const decision = decide(sample, model);
   if (decision.name === "web") hold += 1;
   else hold = 0;
   showDecision(decision);
   const now = performance.now();
   if (hold === HOLD_FRAMES && now >= nextFireAt) {
-    fireFrom(placeHand(sample));
+    fireFrom(points);
     nextFireAt = now + COOLDOWN_MS;
     hold = 0;
   }
@@ -71,14 +73,17 @@ function frame(now) {
   const dt = Math.min(0.05, (now - lastTime) / 1000);
   lastTime = now;
   if (replay) {
-    view.updateHand(placeHand(replay));
+    hand.reset();
+    view.updateHand(hand.apply(placeHand(replay), dt));
     replay = null;
   } else if (tracker) {
     const sample = tracker.detect();
     if (sample) {
-      view.updateHand(placeHand(sample));
-      consider(sample);
+      const points = hand.apply(placeHand(sample), dt);
+      view.updateHand(points);
+      consider(sample, points);
     } else {
+      hand.reset();
       view.updateHand(null);
       hold = 0;
       showDecision(null);
@@ -114,6 +119,16 @@ downloadButton.addEventListener("click", () => {
 });
 
 window.addEventListener("resize", () => view.resize());
+
+window.addEventListener("keydown", (event) => {
+  const element = event.target;
+  if (element && element.closest && element.closest("input, select, textarea, button, .guide")) return;
+  if (event.code !== "KeyF") return;
+  event.preventDefault();
+  const negated = toggleHandY();
+  hand.reset();
+  setStatus(negated ? "Hand flip on, for the laptop webcam." : "Hand flip off.");
+});
 
 function publishChecks() {
   const failures = runChecks();

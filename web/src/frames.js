@@ -4,13 +4,13 @@
 // They only place the wrist. The hand shape comes from world landmarks,
 // meters with the origin at the hand center.
 //
-// Measured from a live upright hand: world +x is image right, world +y is
-// up, and world +z points toward the camera. Fingers aimed at the far wall
-// have negative world z. An earlier mapping negated y and z, so the hand
-// was upside down and pointed at the viewer.
+// Measured on the laptop webcam: world +x is image right, world +y points
+// down, and world +z points toward the camera. Fingers aimed at the far wall
+// have negative world z. Mapping +y straight up left the hand upside down,
+// so the default negates y. Press F to switch that for another camera.
 //
 // Room: Three.js, y up. The camera sits on +z and looks toward −z, so a
-// point nearer the camera has a larger z. World y and z already match that.
+// point nearer the camera has a larger z. World z already matches that.
 
 export const ROOM = {
   spanX: 2.4,
@@ -30,10 +30,21 @@ export function imageWristToRoom(landmark) {
   };
 }
 
+let negateY = true;
+
+export function handYNegated() {
+  return negateY;
+}
+
+export function toggleHandY() {
+  negateY = !negateY;
+  return negateY;
+}
+
 export function worldOffsetToRoom(delta) {
   return {
     x: delta.x * ROOM.scale,
-    y: delta.y * ROOM.scale,
+    y: (negateY ? -delta.y : delta.y) * ROOM.scale,
     z: delta.z * ROOM.scale,
   };
 }

@@ -1,8 +1,10 @@
-import { ROOM, aimRay, placeHand } from "./frames.js";
+import { HOME_VIEW, orbitOffset } from "./camera.js";
+import { ROOM, aimRay, handYNegated, placeHand } from "./frames.js";
 import { featureVector } from "./features.js";
 import { decideRule } from "./gestures.js";
 import { allPoses } from "./poses.js";
 import { traceCurve } from "./shot.js";
+import { createSmoother } from "./smooth.js";
 
 function close(a, b, epsilon = 1e-5) {
   return Math.abs(a - b) <= epsilon;
@@ -22,16 +24,30 @@ export function runChecks() {
     failures.push("index tip is not nearer the camera than its MCP");
   }
 
+  if (!handYNegated()) failures.push("laptop webcam default does not negate world y");
   const probe = placeHand({
     handedness: "Right",
     landmarks: [{ x: 0.5, y: 0.5, z: 0 }],
     worldLandmarks: [
       { x: 0, y: 0, z: 0 },
-      { x: 0, y: 0.1, z: -0.1 },
+      { x: 0, y: -0.1, z: -0.1 },
     ],
   });
-  if (!(probe[1].y > probe[0].y)) failures.push("positive world y is not up");
+  if (!(probe[1].y > probe[0].y)) failures.push("negative world y is not up");
   if (!(probe[1].z < probe[0].z)) failures.push("negative world z does not point into the room");
+
+  const behind = orbitOffset(0, 0, 1);
+  if (!(behind.z > 0.9 && Math.abs(behind.x) < 1e-6)) failures.push("zero yaw is not on +z");
+  if (!(orbitOffset(0, 0.4, 1).y > 0)) failures.push("positive pitch does not raise the camera");
+  if (!(orbitOffset(0.4, 0, 1).x > 0)) failures.push("positive yaw does not move the camera to +x");
+  const home = orbitOffset(HOME_VIEW.yaw, HOME_VIEW.pitch, HOME_VIEW.radius);
+  if (!(home.z > 4)) failures.push("home camera is not further back than the room front");
+
+  const smoother = createSmoother(0.07);
+  smoother.apply([{ x: 0, y: 0, z: 0 }], 0.016);
+  const eased = smoother.apply([{ x: 1, y: 0, z: 0 }], 0.016);
+  const alpha = 1 - Math.exp(-0.016 / 0.07);
+  if (!close(eased[0].x, alpha)) failures.push("smoother step does not match the time constant");
 
   const web = decideRule(poses.web_pose);
   const webLeft = decideRule(poses.web_pose_left);
